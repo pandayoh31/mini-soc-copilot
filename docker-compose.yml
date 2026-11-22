@@ -1,0 +1,68 @@
+# Mini SOC Copilot — stack n8n + Postgres + Ollama
+# À lancer sur la VM soc-lab, dans le dossier du projet :  docker compose up -d
+# Seul n8n est exposé (port 5678). Postgres et Ollama restent sur le réseau interne Docker.
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: soc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: soc
+      POSTGRES_USER: soc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Europe/Paris
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # Le schéma est créé automatiquement au premier démarrage
+      - ./sql/01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U soc -d soc"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: soc-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    # Pas de "ports:" : le LLM n'est joignable que par n8n, jamais depuis le réseau
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: soc-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      GENERIC_TIMEZONE: Europe/Paris
+      TZ: Europe/Paris
+      # URL utilisée par n8n pour construire ses webhooks (IP host-only de soc-lab)
+      WEBHOOK_URL: ${SOC_PUBLIC_URL}/
+      # Lab en HTTP sur réseau privé : cookie non sécurisé accepté. En prod : HTTPS + true.
+      N8N_SECURE_COOKIE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      # Une seule exécution de production à la fois, les autres attendent en file :
+      # évite d'envoyer des rafales d'appels simultanés au LLM (constat du 22/11 : 14 alertes -> 14 timeouts)
+      N8N_CONCURRENCY_PRODUCTION_LIMIT: "1"
+      # Le nœud Code a besoin du module crypto (UUID, empreintes, HMAC)
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      # Les nœuds Code lisent SOC_HMAC_SECRET et SOC_PUBLIC_URL via $env
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      SOC_HMAC_SECRET: ${SOC_HMAC_SECRET}
+      SOC_PUBLIC_URL: ${SOC_PUBLIC_URL}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+
+volumes:
+  pg_data:
+  ollama_data:
+  n8n_data:

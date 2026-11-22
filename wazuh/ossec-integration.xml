@@ -1,0 +1,17 @@
+<!--
+  À coller dans /var/ossec/etc/ossec.conf sur soc-lab,
+  à l'intérieur de <ossec_config>, par exemple juste avant </ossec_config> final.
+
+  - name      : doit commencer par "custom-" et correspondre au nom du wrapper dans /var/ossec/integrations
+  - hook_url  : webhook n8n. Wazuh tourne sur l'hôte, n8n publie le port 5678 : 127.0.0.1 suffit.
+                Pendant les tests, utilise l'URL /webhook-test/ (voir README étape 6).
+  - api_key   : le jeton SOC_WEBHOOK_TOKEN de ton .env (même valeur que la credential n8n)
+  - level     : seules les alertes de niveau >= 7 partent vers n8n
+-->
+<integration>
+  <name>custom-n8n</name>
+  <hook_url>http://127.0.0.1:5678/webhook/wazuh-alert</hook_url>
+  <api_key>REMPLACE_PAR_SOC_WEBHOOK_TOKEN</api_key>
+  <level>7</level>
+  <alert_format>json</alert_format>
+</integration>

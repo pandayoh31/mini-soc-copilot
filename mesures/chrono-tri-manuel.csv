@@ -1,0 +1,11 @@
+n,scenario,regle_wazuh,debut_hhmmss,fin_hhmmss,duree_s,decision,commentaire
+1,brute force SSH,5712,,,,,
+2,brute force SSH,5712,,,,,
+3,echecs puis succes,40112,,,,,
+4,echecs puis succes,40112,,,,,
+5,creation utilisateur,5902,,,,,
+6,creation utilisateur,5902,,,,,
+7,brute force SSH,5763,,,,,
+8,echecs puis succes,40112,,,,,
+9,creation utilisateur,5902,,,,,
+10,injection prompt,5712,,,,,

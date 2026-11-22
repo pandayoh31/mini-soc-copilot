@@ -1,0 +1,7 @@
+# Scripts et configs exécutés sous Linux : toujours en fins de ligne LF, même depuis Windows
+*.sh text eol=lf
+*.py text eol=lf
+*.sql text eol=lf
+*.yml text eol=lf
+*.js text eol=lf
+Vagrantfile text eol=lf

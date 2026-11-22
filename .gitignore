@@ -1,0 +1,7 @@
+# Secrets : jamais dans le dépôt
+.env
+*.env
+!.env.example
+# État local de Vagrant (contient des clés SSH privées)
+.vagrant/
+*.log

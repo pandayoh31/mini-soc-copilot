@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-11-22T10:15:42.123+0100",
+  "rule": {
+    "level": 10,
+    "description": "sshd: brute force trying to get access to the system. Non existent user.",
+    "id": "5712",
+    "mitre": {
+      "id": ["T1110"],
+      "tactic": ["Credential Access"],
+      "technique": ["Brute Force"]
+    },
+    "frequency": 8,
+    "firedtimes": 1,
+    "groups": ["syslog", "sshd", "authentication_failures"]
+  },
+  "agent": { "id": "001", "name": "victime", "ip": "192.168.56.20" },
+  "manager": { "name": "soc-lab" },
+  "id": "1763802942.123456",
+  "full_log": "Nov 22 10:15:41 victime sshd[2412]: Invalid user oracle from __IP__ port 51234",
+  "decoder": { "parent": "sshd", "name": "sshd" },
+  "data": { "srcip": "__IP__", "srcport": "51234", "srcuser": "oracle" },
+  "location": "journald"
+}
