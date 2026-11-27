@@ -87,7 +87,7 @@ Chaque correctif vient d'un problème observé, pas d'une hypothèse.
 Prérequis : Windows, macOS ou Linux avec VirtualBox 7, Vagrant 2.4, 24 Go de RAM libres, un bot Telegram, une clé AbuseIPDB gratuite, et une VM Kali pour les attaques.
 
 ```bash
-git clone https://github.com/<ton-compte>/mini-soc-copilot.git
+git clone https://github.com/pandayoh31/mini-soc-copilot.git
 cd mini-soc-copilot
 vagrant up soc-lab     # Wazuh 4.14 + n8n + Postgres + Ollama (30 à 45 min)
 vagrant up victime     # cible Ubuntu + agent Wazuh
