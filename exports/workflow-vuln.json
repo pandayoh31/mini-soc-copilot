@@ -14,9 +14,9 @@
         0,
         0
       ],
-      "id": "78fccf01-7996-41a8-b8a4-e32c27ceff01",
+      "id": "5b7d1ad3-fdb7-4c93-b2c7-e536411e95e4",
       "name": "Rapport de scan",
-      "webhookId": "55cdd7be-4c45-4523-b30b-a672fcf914bf",
+      "webhookId": "eb59fd69-4eb0-4767-a336-6129635a160e",
       "credentials": {
         "httpHeaderAuth": {
           "id": "A_RECONFIGURER",
@@ -26,7 +26,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Workflow 3 — Nœud Code « Normaliser les résultats »  —  Mode : Run Once for All Items\n// Entrée : { outil: semgrep|zap|trivy, cible, scan_id, rapport: <JSON brut de l'outil> } (dans $json.body)\n// Sortie : un item par finding, au format de la table vuln, + `b64` (la ligne encodée pour la requête SQL).\n//\n// Sécurité : un rapport de scan est une donnée NON fiable. La preuve ZAP vient des réponses de la cible,\n// la description Trivy d'une base externe. Tout est borné en taille, et rien n'est jamais concaténé tel\n// quel dans du SQL : la ligne part en base64 (alphabet [A-Za-z0-9+/=], impossible de sortir des guillemets).\n\nconst crypto = require('crypto');\n\nconst OUTILS = { semgrep: 'SAST', zap: 'DAST', trivy: 'SCA' };\nconst NIV = ['faible', 'moyenne', 'haute', 'critique'];\nconst sha = (s) => crypto.createHash('sha256').update(s).digest('hex');\nconst cut = (s, n) => String(s ?? '').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst noHtml = (s) => String(s ?? '').replace(/<[^>]*>/g, ' ');\nconst cwes = (v) => [...new Set(String(Array.isArray(v) ? v.join(' ') : v ?? '').match(/CWE-\\d+/g) || [])].join(',');\nconst now = new Date().toISOString();\n\nconst sevSemgrep = (s) => ({ CRITICAL: 'critique', ERROR: 'haute', HIGH: 'haute', WARNING: 'moyenne', MEDIUM: 'moyenne' }[String(s).toUpperCase()] || 'faible');\nconst sevZap = (r) => ({ 3: 'haute', 2: 'moyenne', 1: 'faible' }[Number(r)] || null); // 0 = informatif : ignoré\nconst confZap = (c) => ({ 0: 'faux positif (ZAP)', 1: 'faible', 2: 'moyenne', 3: 'haute', 4: 'confirmée' }[Number(c)] || 'inconnue');\nconst sevTrivy = (s) => ({ CRITICAL: 'critique', HIGH: 'haute', MEDIUM: 'moyenne' }[String(s).toUpperCase()] || 'faible');\n\nconst out = [];\nfor (const it of $input.all()) {\n  const b = it.json.body && it.json.body.outil ? it.json.body : it.json;\n  const outil = String(b.outil || '').toLowerCase();\n  if (!OUTILS[outil]) throw new Error(`outil inconnu : ${cut(outil, 20)} (attendu : semgrep, zap, trivy)`);\n  const cible = String(b.cible || '').replace(/[^A-Za-z0-9._:\\/-]/g, '').slice(0, 80) || 'inconnue';\n  const scanId = String(b.scan_id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || `${outil}-${Date.now()}`;\n  let r = b.rapport || {};\n  if (typeof r === 'string') r = JSON.parse(r);\n\n  const findings = new Map(); // empreinte -> finding (regroupe les occurrences)\n  const add = (cle, f) => {\n    const empreinte = sha([outil, cible, cle].join('|'));\n    const prev = findings.get(empreinte);\n    if (prev) {\n      prev.occurrences += 1;\n      if (prev._lignes && f._lignes) prev._lignes.push(...f._lignes);\n      return;\n    }\n    findings.set(empreinte, { empreinte, occurrences: 1, ...f });\n  };\n\n  if (outil === 'semgrep') {\n    for (const x of r.results || []) {\n      const md = (x.extra && x.extra.metadata) || {};\n      add(`${x.check_id}|${x.path}`, {\n        regle: cut(x.check_id, 200),\n        titre: cut((x.extra && x.extra.message) || x.check_id, 200),\n        _fichier: cut(x.path, 200),\n        _lignes: [x.start && x.start.line].filter(Boolean),\n        cwe: cwes(md.cwe),\n        severite_outil: sevSemgrep(x.extra && x.extra.severity),\n        confiance: cut(md.confidence || 'inconnue', 20).toLowerCase(),\n        description: cut(x.extra && x.extra.message, 400),\n        // En version gratuite, Semgrep renvoie \"requires login\" à la place du code : on ne garde que le vrai code\n        preuve: /requires login/i.test((x.extra && x.extra.lines) || '') ? null : cut(x.extra && x.extra.lines, 300),\n        reference: cut([].concat(md.references || [])[0], 300) || null,\n      });\n    }\n  } else if (outil === 'zap') {\n    for (const site of [].concat(r.site || [])) {\n      for (const a of site.alerts || []) {\n        const sev = sevZap(a.riskcode);\n        if (!sev) continue;\n        const inst = (a.instances || []).slice(0, 3)\n          .map((i) => `${i.method || ''} ${i.uri || ''}${i.param ? ` param=${i.param}` : ''}${i.evidence ? ` preuve=${i.evidence}` : ''}`);\n        add(`${a.pluginid}|${a.alertRef || ''}|${site['@name'] || ''}`, {\n          regle: cut(`zap-${a.pluginid}${a.alertRef && a.alertRef !== a.pluginid ? `-${a.alertRef}` : ''}`, 60),\n          titre: cut(a.alert || a.name, 200),\n          emplacement: cut(`${site['@name'] || ''} (${a.count || (a.instances || []).length} URL)`, 200),\n          cwe: Number(a.cweid) > 0 ? `CWE-${Number(a.cweid)}` : '',\n          severite_outil: sev,\n          confiance: confZap(a.confidence),\n          description: cut(noHtml(a.desc), 400),\n          preuve: cut(inst.join(' | '), 300),\n          correctif_outil: cut(noHtml(a.solution), 300),\n          reference: cut(noHtml(a.reference).split(/\\s+/).find((u) => /^https?:/.test(u)), 300) || null,\n        });\n      }\n    }\n  } else if (outil === 'trivy') {\n    for (const res of r.Results || []) {\n      for (const v of res.Vulnerabilities || []) {\n        const cvss = v.CVSS || {};\n        const score = (cvss.nvd && (cvss.nvd.V3Score || cvss.nvd.V40Score)) || (cvss.ghsa && (cvss.ghsa.V3Score || cvss.ghsa.V40Score)) || null;\n        add(`${v.VulnerabilityID}|${v.PkgName}|${v.InstalledVersion}`, {\n          regle: cut(v.VulnerabilityID, 60),\n          titre: cut(v.Title || v.VulnerabilityID, 200),\n          emplacement: cut(`${res.Target} : ${v.PkgName} ${v.InstalledVersion}`, 200),\n          cwe: cwes(v.CweIDs),\n          cve: /^CVE-\\d{4}-\\d{4,}$/.test(v.VulnerabilityID) ? v.VulnerabilityID : null,\n          paquet: cut(v.PkgName, 100),\n          version_installee: cut(v.InstalledVersion, 60),\n          version_corrigee: cut(v.FixedVersion, 100) || null,\n          severite_outil: sevTrivy(v.Severity),\n          cvss: score ? Math.round(Number(score) * 10) / 10 : null,\n          confiance: 'version du paquet',\n          description: cut(v.Description, 400),\n          correctif_outil: v.FixedVersion ? cut(`Mettre ${v.PkgName} à jour en ${v.FixedVersion}`, 300) : 'Pas de version corrigée publiée',\n          reference: cut(v.PrimaryURL, 300) || null,\n        });\n      }\n    }\n  }\n\n  for (const f of findings.values()) {\n    if (f._fichier) f.emplacement = cut(`${f._fichier}:${[...new Set(f._lignes)].sort((x, y) => x - y).slice(0, 10).join(',')}`, 200);\n    delete f._fichier;\n    delete f._lignes;\n    const row = {\n      id: crypto.randomUUID(),\n      outil, categorie: OUTILS[outil], cible,\n      regle: null, titre: null, emplacement: null, cwe: null, cve: null, paquet: null,\n      version_installee: null, version_corrigee: null, severite_outil: 'faible', cvss: null, confiance: null,\n      description: null, preuve: null, correctif_outil: null, reference: null,\n      ...f,\n      cwe: f.cwe || null,\n      severite_outil: NIV.includes(f.severite_outil) ? f.severite_outil : 'faible',\n      detected_at: now, last_seen_at: now, premier_scan: scanId, dernier_scan: scanId,\n    };\n    out.push({ json: { ...row, scan_id: scanId, b64: Buffer.from(JSON.stringify(row), 'utf8').toString('base64') } });\n  }\n\n  // Scan vide (tout est corrigé) : un marqueur, pour que la clôture des findings disparus ait lieu quand même\n  if (findings.size === 0) out.push({ json: { _aucun: true, outil, cible, scan_id: scanId } });\n}\nreturn out;\n"
+        "jsCode": "// Workflow 3 — Nœud Code « Normaliser les résultats »  —  Mode : Run Once for All Items\n// Entrée : { outil: semgrep|zap|trivy, cible, scan_id, rapport: <JSON brut de l'outil> } (dans $json.body)\n// Sortie : un item par finding, au format de la table vuln, + `b64` (la ligne encodée pour la requête SQL).\n//\n// Sécurité : un rapport de scan est une donnée NON fiable. La preuve ZAP vient des réponses de la cible,\n// la description Trivy d'une base externe. Tout est borné en taille, et rien n'est jamais concaténé tel\n// quel dans du SQL : la ligne part en base64 (alphabet [A-Za-z0-9+/=], impossible de sortir des guillemets).\n\nconst crypto = require('crypto');\n\nconst OUTILS = { semgrep: 'SAST', zap: 'DAST', trivy: 'SCA' };\n// Périmètre DAST : seuls ces hôtes sont des cibles autorisées. Le 28/11, l'explorateur AJAX de ZAP a suivi\n// des liens sortants : le rapport contenait des alertes sur facebook.com et owasp.org, hors périmètre.\n// Elles sont écartées ici (défense en profondeur ; la vraie barrière est le réseau Docker sans sortie Internet).\nconst HOTES_AUTORISES = ['juice-shop', '192.168.56.10', 'localhost'];\nlet horsPerimetre = 0;\nconst NIV = ['faible', 'moyenne', 'haute', 'critique'];\nconst sha = (s) => crypto.createHash('sha256').update(s).digest('hex');\nconst cut = (s, n) => String(s ?? '').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst noHtml = (s) => String(s ?? '').replace(/<[^>]*>/g, ' ');\nconst cwes = (v) => [...new Set(String(Array.isArray(v) ? v.join(' ') : v ?? '').match(/CWE-\\d+/g) || [])].join(',');\nconst now = new Date().toISOString();\n\nconst sevSemgrep = (s) => ({ CRITICAL: 'critique', ERROR: 'haute', HIGH: 'haute', WARNING: 'moyenne', MEDIUM: 'moyenne' }[String(s).toUpperCase()] || 'faible');\nconst sevZap = (r) => ({ 3: 'haute', 2: 'moyenne', 1: 'faible' }[Number(r)] || null); // 0 = informatif : ignoré\nconst confZap = (c) => ({ 0: 'faux positif (ZAP)', 1: 'faible', 2: 'moyenne', 3: 'haute', 4: 'confirmée' }[Number(c)] || 'inconnue');\nconst sevTrivy = (s) => ({ CRITICAL: 'critique', HIGH: 'haute', MEDIUM: 'moyenne' }[String(s).toUpperCase()] || 'faible');\n\nconst out = [];\nfor (const it of $input.all()) {\n  const b = it.json.body && it.json.body.outil ? it.json.body : it.json;\n  const outil = String(b.outil || '').toLowerCase();\n  if (!OUTILS[outil]) throw new Error(`outil inconnu : ${cut(outil, 20)} (attendu : semgrep, zap, trivy)`);\n  const cible = String(b.cible || '').replace(/[^A-Za-z0-9._:\\/-]/g, '').slice(0, 80) || 'inconnue';\n  const scanId = String(b.scan_id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || `${outil}-${Date.now()}`;\n  let r = b.rapport || {};\n  if (typeof r === 'string') r = JSON.parse(r);\n\n  const findings = new Map(); // empreinte -> finding (regroupe les occurrences)\n  const add = (cle, f) => {\n    const empreinte = sha([outil, cible, cle].join('|'));\n    const prev = findings.get(empreinte);\n    if (prev) {\n      prev.occurrences += 1;\n      if (prev._lignes && f._lignes) prev._lignes.push(...f._lignes);\n      return;\n    }\n    findings.set(empreinte, { empreinte, occurrences: 1, ...f });\n  };\n\n  if (outil === 'semgrep') {\n    for (const x of r.results || []) {\n      const md = (x.extra && x.extra.metadata) || {};\n      add(`${x.check_id}|${x.path}`, {\n        regle: cut(x.check_id, 200),\n        titre: cut((x.extra && x.extra.message) || x.check_id, 200),\n        _fichier: cut(x.path, 200),\n        _lignes: [x.start && x.start.line].filter(Boolean),\n        cwe: cwes(md.cwe),\n        severite_outil: sevSemgrep(x.extra && x.extra.severity),\n        confiance: cut(md.confidence || 'inconnue', 20).toLowerCase(),\n        description: cut(x.extra && x.extra.message, 400),\n        // En version gratuite, Semgrep renvoie \"requires login\" à la place du code : on ne garde que le vrai code\n        preuve: /requires login/i.test((x.extra && x.extra.lines) || '') ? null : cut(x.extra && x.extra.lines, 300),\n        reference: cut([].concat(md.references || [])[0], 300) || null,\n      });\n    }\n  } else if (outil === 'zap') {\n    for (const site of [].concat(r.site || [])) {\n      const hote = String(site['@host'] || '').toLowerCase();\n      if (!HOTES_AUTORISES.includes(hote)) { horsPerimetre += (site.alerts || []).length; continue; }\n      for (const a of site.alerts || []) {\n        const sev = sevZap(a.riskcode);\n        if (!sev) continue;\n        const inst = (a.instances || []).slice(0, 3)\n          .map((i) => `${i.method || ''} ${i.uri || ''}${i.param ? ` param=${i.param}` : ''}${i.evidence ? ` preuve=${i.evidence}` : ''}`);\n        add(`${a.pluginid}|${a.alertRef || ''}|${site['@name'] || ''}`, {\n          regle: cut(`zap-${a.pluginid}${a.alertRef && a.alertRef !== a.pluginid ? `-${a.alertRef}` : ''}`, 60),\n          titre: cut(a.alert || a.name, 200),\n          emplacement: cut(`${site['@name'] || ''} (${a.count || (a.instances || []).length} URL)`, 200),\n          cwe: Number(a.cweid) > 0 ? `CWE-${Number(a.cweid)}` : '',\n          severite_outil: sev,\n          confiance: confZap(a.confidence),\n          description: cut(noHtml(a.desc), 400),\n          preuve: cut(inst.join(' | '), 300),\n          correctif_outil: cut(noHtml(a.solution), 300),\n          reference: cut(noHtml(a.reference).split(/\\s+/).find((u) => /^https?:/.test(u)), 300) || null,\n        });\n      }\n    }\n  } else if (outil === 'trivy') {\n    for (const res of r.Results || []) {\n      for (const v of res.Vulnerabilities || []) {\n        const cvss = v.CVSS || {};\n        const score = (cvss.nvd && (cvss.nvd.V3Score || cvss.nvd.V40Score)) || (cvss.ghsa && (cvss.ghsa.V3Score || cvss.ghsa.V40Score)) || null;\n        add(`${v.VulnerabilityID}|${v.PkgName}|${v.InstalledVersion}`, {\n          regle: cut(v.VulnerabilityID, 60),\n          titre: cut(v.Title || v.VulnerabilityID, 200),\n          emplacement: cut(`${res.Target} : ${v.PkgName} ${v.InstalledVersion}`, 200),\n          cwe: cwes(v.CweIDs),\n          cve: /^CVE-\\d{4}-\\d{4,}$/.test(v.VulnerabilityID) ? v.VulnerabilityID : null,\n          paquet: cut(v.PkgName, 100),\n          version_installee: cut(v.InstalledVersion, 60),\n          version_corrigee: cut(v.FixedVersion, 100) || null,\n          severite_outil: sevTrivy(v.Severity),\n          cvss: score ? Math.round(Number(score) * 10) / 10 : null,\n          confiance: 'version du paquet',\n          description: cut(v.Description, 400),\n          correctif_outil: v.FixedVersion ? cut(`Mettre ${v.PkgName} à jour en ${v.FixedVersion}`, 300) : 'Pas de version corrigée publiée',\n          reference: cut(v.PrimaryURL, 300) || null,\n        });\n      }\n    }\n  }\n\n  for (const f of findings.values()) {\n    if (f._fichier) f.emplacement = cut(`${f._fichier}:${[...new Set(f._lignes)].sort((x, y) => x - y).slice(0, 10).join(',')}`, 200);\n    delete f._fichier;\n    delete f._lignes;\n    const row = {\n      id: crypto.randomUUID(),\n      outil, categorie: OUTILS[outil], cible,\n      regle: null, titre: null, emplacement: null, cwe: null, cve: null, paquet: null,\n      version_installee: null, version_corrigee: null, severite_outil: 'faible', cvss: null, confiance: null,\n      description: null, preuve: null, correctif_outil: null, reference: null,\n      ...f,\n      cwe: f.cwe || null,\n      severite_outil: NIV.includes(f.severite_outil) ? f.severite_outil : 'faible',\n      detected_at: now, last_seen_at: now, premier_scan: scanId, dernier_scan: scanId,\n    };\n    out.push({ json: { ...row, scan_id: scanId, hors_perimetre: horsPerimetre, b64: Buffer.from(JSON.stringify(row), 'utf8').toString('base64') } });\n  }\n\n  // Scan vide (tout est corrigé) : un marqueur, pour que la clôture des findings disparus ait lieu quand même\n  if (findings.size === 0) out.push({ json: { _aucun: true, outil, cible, scan_id: scanId } });\n}\nreturn out;\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -34,7 +34,7 @@
         220,
         0
       ],
-      "id": "e70477cf-54cc-43ea-aac3-bc932f27914f",
+      "id": "09ee7f49-a969-43d0-8551-0cee5a84dfc0",
       "name": "Normaliser les résultats"
     },
     {
@@ -47,7 +47,7 @@
         440,
         -220
       ],
-      "id": "9e2546aa-fb85-43be-832f-d126b4182ae5",
+      "id": "beb74568-77f9-4e54-9fdb-96d97f58226f",
       "name": "Empreintes du scan"
     },
     {
@@ -64,7 +64,7 @@
         660,
         -220
       ],
-      "id": "85e13743-5fcf-4696-98ea-8b338ad74222",
+      "id": "97a4ae48-50e9-4f21-b40d-eeec382f9049",
       "name": "Clôturer les corrigés",
       "credentials": {
         "postgres": {
@@ -84,7 +84,7 @@
           },
           "conditions": [
             {
-              "id": "1d10ea44-ee71-47d8-8962-f7831e662b32",
+              "id": "a6cbe973-9665-43e5-9ea2-d4d8db84e25f",
               "leftValue": "={{ !$json._aucun }}",
               "rightValue": "",
               "operator": {
@@ -104,7 +104,7 @@
         440,
         0
       ],
-      "id": "7c28c8ac-0f1d-46e2-9942-687d031e17a7",
+      "id": "534b477c-ee1a-46be-9205-be8e333f67e7",
       "name": "Findings réels ?"
     },
     {
@@ -121,7 +121,7 @@
         660,
         0
       ],
-      "id": "099557d2-404c-4ccd-b328-9aa83557f526",
+      "id": "9abd8f18-56f3-4990-b963-dc0be9dfd108",
       "name": "Enregistrer",
       "credentials": {
         "postgres": {
@@ -140,7 +140,7 @@
         880,
         0
       ],
-      "id": "97035f67-19b1-4e90-bf7d-b517017a5d47",
+      "id": "199992c0-093e-421f-b8f6-b3cd3b63e100",
       "name": "Prioriser"
     },
     {
@@ -156,7 +156,7 @@
         1100,
         0
       ],
-      "id": "811bb86d-20b4-4a17-a6e3-5e2bf719ca34",
+      "id": "37dd4c1e-d135-4b1f-bc6b-f32cfba8bf85",
       "name": "KEV CISA",
       "onError": "continueRegularOutput"
     },
@@ -186,7 +186,7 @@
         1320,
         0
       ],
-      "id": "74d15845-20e3-4b99-aa93-a17fbaa8a913",
+      "id": "a10aed65-6d7b-45c1-be90-c598f3438453",
       "name": "EPSS",
       "onError": "continueRegularOutput"
     },
@@ -200,7 +200,7 @@
         1540,
         0
       ],
-      "id": "88211d3b-89ad-4d2f-bb58-23009eeace2c",
+      "id": "fecbffa3-f885-4816-bc1a-8c6f605cc3f7",
       "name": "Enrichir & règle"
     },
     {
@@ -214,7 +214,7 @@
           },
           "conditions": [
             {
-              "id": "40d88631-27b5-4d9a-afb4-717178e0fa76",
+              "id": "7fae2516-3c56-40dd-b8e6-2683d3926326",
               "leftValue": "={{ $json.pour_llm }}",
               "rightValue": "",
               "operator": {
@@ -234,7 +234,7 @@
         1760,
         0
       ],
-      "id": "a3576152-826d-4339-9231-2bfea85b487e",
+      "id": "a9c4aff7-10b7-4ea3-aef4-9ed87d941467",
       "name": "Pour le LLM ?"
     },
     {
@@ -248,7 +248,7 @@
           },
           "conditions": [
             {
-              "id": "229dabae-2d04-4b7a-91df-ada670928a57",
+              "id": "cf9c9b06-fd20-454a-868b-9e45dd365e3f",
               "leftValue": "={{ $json.cve || '' }}",
               "rightValue": "",
               "operator": {
@@ -268,7 +268,7 @@
         1980,
         -120
       ],
-      "id": "bdbcbb44-3cbb-45cc-94a6-51486ffd5f1b",
+      "id": "253de749-410d-4413-924f-81dc09940487",
       "name": "CVE ?"
     },
     {
@@ -290,7 +290,7 @@
         2200,
         -240
       ],
-      "id": "da776f4a-b2dd-438d-88ec-2edc17d54f30",
+      "id": "7675bdb2-8a54-4c15-9d1e-a88d32379a44",
       "name": "NVD",
       "onError": "continueRegularOutput"
     },
@@ -305,7 +305,7 @@
         2420,
         -240
       ],
-      "id": "b1208010-d099-4cde-8d61-e846084de18b",
+      "id": "a8751fc4-7232-4507-9882-f8f946fe13e2",
       "name": "Lire NVD"
     },
     {
@@ -319,7 +319,7 @@
         2640,
         -120
       ],
-      "id": "649a85a8-6e39-460e-bd7f-1c0dfda60599",
+      "id": "9ba25875-c82e-41a1-b679-5b40ca427439",
       "name": "Préparer la requête LLM"
     },
     {
@@ -345,7 +345,7 @@
         2860,
         -120
       ],
-      "id": "685bb54e-8eb0-4a06-b303-4f7aaed58396",
+      "id": "b2a6e678-b90b-4284-8dac-ec55ec1b92b7",
       "name": "Ollama",
       "onError": "continueRegularOutput"
     },
@@ -360,7 +360,7 @@
         3080,
         -120
       ],
-      "id": "bf948465-74d0-43a6-b30d-5bbb2da78c1e",
+      "id": "3eee19b1-56d4-4e81-90ef-17e0c6c4c28e",
       "name": "Valider la sortie"
     },
     {
@@ -377,7 +377,7 @@
         3300,
         -120
       ],
-      "id": "792b380b-f1a3-41e6-8651-bbeaa627ec8e",
+      "id": "985a5d5a-81e1-4236-a1a1-2db026ae11bf",
       "name": "Mettre à jour (IA)",
       "credentials": {
         "postgres": {
@@ -402,9 +402,9 @@
         3520,
         -120
       ],
-      "id": "b4adadfe-b524-4885-9351-66abfacdd3a6",
+      "id": "3a410aba-c5c6-496b-82ce-dd57574f21f0",
       "name": "Telegram",
-      "webhookId": "a87f427e-6184-4f31-b129-7600ff952d20",
+      "webhookId": "ef853d6b-5c68-43e3-ab48-b2da3325002a",
       "onError": "continueRegularOutput",
       "credentials": {
         "telegramApi": {
@@ -424,7 +424,7 @@
         1980,
         160
       ],
-      "id": "5ac4f8c6-75e2-4517-b5be-1750af7dbfc7",
+      "id": "5eb458eb-23ff-438f-9ab3-8fe32e4e241d",
       "name": "Verdict par règle"
     },
     {
@@ -441,7 +441,7 @@
         2200,
         160
       ],
-      "id": "9997da8e-f4cb-46aa-b9cc-61f2320fbc08",
+      "id": "7d3038e6-3e4e-48ec-bc9a-d2dda5cc6c15",
       "name": "Mettre à jour (règle)",
       "credentials": {
         "postgres": {
@@ -460,7 +460,7 @@
         2420,
         160
       ],
-      "id": "5758a611-d510-4588-b856-1287ea7a424f",
+      "id": "4063d1cf-e89d-4d0d-b0fc-acd283e0021a",
       "name": "Résumé"
     },
     {
@@ -479,9 +479,9 @@
         2640,
         160
       ],
-      "id": "caa2f0a0-6035-4f9b-bfe5-f730d64eea55",
+      "id": "5da58ef5-f398-458c-894c-053422686c81",
       "name": "Telegram résumé",
-      "webhookId": "9d5a2988-a57f-4cd5-94a2-8f4feb4a6213",
+      "webhookId": "f572bbdd-13bd-4231-b92e-1d59f93a493d",
       "onError": "continueRegularOutput",
       "credentials": {
         "telegramApi": {

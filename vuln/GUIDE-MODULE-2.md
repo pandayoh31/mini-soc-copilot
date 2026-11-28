@@ -145,6 +145,8 @@ vagrant ssh soc-lab -c "sed -n '25,45p' /opt/juice-shop-src/routes/login.ts"
 
 La question à se poser : la donnée vient-elle de l'utilisateur, et arrive-t-elle telle quelle dans la requête ?
 
+**Périmètre.** ZAP tourne sur le réseau Docker `vuln-scan`, déclaré `internal` : il n'a aucune sortie Internet et ne peut atteindre que Juice Shop. `scan.sh` refuse de lancer ZAP si ce réseau n'est pas isolé. Le normaliseur écarte en plus toute alerte sur un hôte hors liste (`HOTES_AUTORISES`). Constat du 28/11, avant ce correctif : le scan actif avait suivi des liens sortants, et le rapport contenait des alertes sur facebook.com et owasp.org.
+
 En option, `scan.sh zap-full` lance le scan **actif** : ZAP attaque réellement l'application (20 min au maximum). Il trouve les injections que le scan passif ne voit pas. C'est autorisé ici parce que c'est ton lab, et c'est la seule raison pour laquelle c'est autorisé.
 
 Pour voir l'état complet :

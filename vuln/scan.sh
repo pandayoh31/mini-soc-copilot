@@ -31,14 +31,18 @@ case "$OUTIL" in
     ;;
   zap|zap-full)
     FICHIER="$RES/$OUTIL-$STAMP.json"; IMG="$ZAP_IMAGE"; ENVOI=zap
+    # Garde-fou de périmètre : ZAP ne part que si le réseau des scans est bien isolé d'Internet
+    if [[ "$(docker network inspect -f '{{.Internal}}' vuln-scan 2>/dev/null)" != true ]]; then
+      echo "Réseau vuln-scan absent ou non isolé : relance 00-preparer.sh (ZAP ne doit pas pouvoir sortir du lab)." >&2; exit 1
+    fi
     WRK=$(mktemp -d); chmod 777 "$WRK"
     if [[ "$OUTIL" == zap ]]; then
       CIBLE=juice-shop-web
-      docker run --rm --network vuln-net -v "$WRK:/zap/wrk:rw" "$IMG" \
+      docker run --rm --network vuln-scan -v "$WRK:/zap/wrk:rw" "$IMG" \
         zap-baseline.py -t http://juice-shop:3000 -j -m 3 -J rapport.json -I || true
     else
       CIBLE=juice-shop-web:full
-      docker run --rm --network vuln-net -v "$WRK:/zap/wrk:rw" "$IMG" \
+      docker run --rm --network vuln-scan -v "$WRK:/zap/wrk:rw" "$IMG" \
         zap-full-scan.py -t http://juice-shop:3000 -j -m 3 -J rapport.json -I \
         -z "-config scanner.maxScanDurationInMins=20" || true
     fi

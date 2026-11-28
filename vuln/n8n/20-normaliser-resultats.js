@@ -9,6 +9,11 @@
 const crypto = require('crypto');
 
 const OUTILS = { semgrep: 'SAST', zap: 'DAST', trivy: 'SCA' };
+// Périmètre DAST : seuls ces hôtes sont des cibles autorisées. Le 28/11, l'explorateur AJAX de ZAP a suivi
+// des liens sortants : le rapport contenait des alertes sur facebook.com et owasp.org, hors périmètre.
+// Elles sont écartées ici (défense en profondeur ; la vraie barrière est le réseau Docker sans sortie Internet).
+const HOTES_AUTORISES = ['juice-shop', '192.168.56.10', 'localhost'];
+let horsPerimetre = 0;
 const NIV = ['faible', 'moyenne', 'haute', 'critique'];
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const cut = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -62,6 +67,8 @@ for (const it of $input.all()) {
     }
   } else if (outil === 'zap') {
     for (const site of [].concat(r.site || [])) {
+      const hote = String(site['@host'] || '').toLowerCase();
+      if (!HOTES_AUTORISES.includes(hote)) { horsPerimetre += (site.alerts || []).length; continue; }
       for (const a of site.alerts || []) {
         const sev = sevZap(a.riskcode);
         if (!sev) continue;
@@ -121,7 +128,7 @@ for (const it of $input.all()) {
       severite_outil: NIV.includes(f.severite_outil) ? f.severite_outil : 'faible',
       detected_at: now, last_seen_at: now, premier_scan: scanId, dernier_scan: scanId,
     };
-    out.push({ json: { ...row, scan_id: scanId, b64: Buffer.from(JSON.stringify(row), 'utf8').toString('base64') } });
+    out.push({ json: { ...row, scan_id: scanId, hors_perimetre: horsPerimetre, b64: Buffer.from(JSON.stringify(row), 'utf8').toString('base64') } });
   }
 
   // Scan vide (tout est corrigé) : un marqueur, pour que la clôture des findings disparus ait lieu quand même

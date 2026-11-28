@@ -119,6 +119,8 @@ Chaîne : `scan.sh` → webhook n8n (même jeton que Wazuh) → normalisation de
 | Accord IA / analyste sur le verdict | 80 % sur 20 décisions : Trivy 7 sur 7, Semgrep 6 sur 8, ZAP 3 sur 5. Les 4 « risque accepté » sont exclus : c'est une décision métier, sans équivalent côté IA |
 | Délai de tri (détection → décision) | DAST 44 min, SCA 168 min, SAST 321 min : un seul analyste, pauses comprises |
 | Injection de prompt dans un rapport de scan | LLM trompé 2 fois sur 2, verdict final correct 2 fois sur 2 |
+| SAST confirmé par le DAST actif | Les 2 injections SQL de Semgrep (`login.ts`, `search.ts`) déclenchées par ZAP sur `/rest/user/login` et `/rest/products/search` |
+| Correction du code ≠ correction en production | `login.ts` corrigé et clôturé par Semgrep, mais toujours exploité par ZAP : l'image déployée n'a pas été reconstruite |
 
 **La correction mesurée** : la requête SQL de connexion est passée d'une chaîne construite avec l'e-mail saisi à une requête paramétrée. Au scan Semgrep suivant, le finding a été clôturé.
 
@@ -141,6 +143,7 @@ Chaîne : `scan.sh` → webhook n8n (même jeton que Wazuh) → normalisation de
 | 1 à 2 réponses IA sur 8 : les requêtes partaient en parallèle et expiraient à 180 s | Délai porté à 15 min, une requête à la fois |
 | L'IA classait tout en urgence | Plafond fondé sur KEV et EPSS, consigne ajoutée au prompt : l'IA propose désormais elle-même `a_corriger` |
 | Classée d'abord par gravité, la seule CVE à EPSS 20,6 % (lodash, injection de commande) n'allait pas au LLM | Priorité par paliers KEV / EPSS |
+| Le scan ZAP actif a suivi des liens sortants : 5 des 8 findings envoyés au LLM portaient sur facebook.com et owasp.org, hors périmètre | ZAP isolé sur un réseau Docker sans sortie Internet, `scan.sh` refuse de scanner sinon, et le normaliseur écarte tout hôte hors liste |
 
 ### Tests de sécurité du module
 
