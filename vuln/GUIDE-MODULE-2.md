@@ -41,6 +41,19 @@ Clic ──> /webhook/vuln-decision ──> signature vérifiée ──> décisi
 
 La dernière ligne est voulue : sur du SAST, la valeur de l'IA est justement d'écarter les faux positifs.
 
+### Le plafond (ajouté le 28/11)
+
+Le premier scan Trivy a montré l'excès inverse : le LLM classait toutes les CVE critiques en `corriger_en_urgence`, sans KEV ni EPSS notable, et justifiait parfois par un fait faux (« exploitée activement (KEV) »).
+
+| Condition | Effet |
+| --- | --- |
+| L'IA propose `corriger_en_urgence`, sans KEV ni EPSS ≥ 10 % | Ramené à `a_corriger`, avec la mention « urgence non étayée » |
+| Pas de CVE (SAST, DAST, avis GHSA seul) | Urgence gardée, avec la mention « non vérifiable » : l'analyste tranche |
+| La justification cite KEV ou une exploitation active, alors que la CVE n'est pas dans KEV | Le message signale l'affirmation contredite |
+| La justification parle de forte probabilité, alors que l'EPSS est < 10 % | Idem |
+
+Le plancher empêche l'IA de minimiser, le plafond l'empêche d'exagérer : les deux s'appuient sur des données vérifiables, jamais sur le texte du modèle.
+
 ## Étape 1 : la table `vuln` (5 min)
 
 La base existe déjà : le schéma ne se crée pas tout seul (il ne le fait qu'au premier démarrage d'une base vide).

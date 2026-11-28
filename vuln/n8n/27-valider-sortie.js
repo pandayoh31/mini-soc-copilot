@@ -49,6 +49,37 @@ if (status === 'ok') {
 }
 if (base.kev_disponible === false) regleAppliquee += ' | catalogue KEV indisponible : vérifier à la main';
 
+// ---------- 2 bis. Plafond : une urgence doit s'appuyer sur des faits ----------
+// Constat du 28/11 : le LLM classait TOUTES les CVE critiques en « corriger_en_urgence », sans KEV
+// ni EPSS notable, et justifiait parfois par un fait faux (« exploitée activement (KEV) »).
+// Le plancher l'empêche de minimiser ; ce plafond l'empêche d'exagérer. Les deux reposent sur
+// des données vérifiables (KEV, EPSS), jamais sur le texte du modèle.
+const EPSS_URGENCE = 0.1;
+const epss = base.epss == null ? null : Number(base.epss);
+const urgenceEtayee = base.kev === true || (epss != null && epss >= EPSS_URGENCE);
+const verifiable = Boolean(base.cve) && base.kev_disponible !== false; // sans CVE ou sans KEV : pas de données pour juger
+const alertes = [];
+if (verdictFinal === 'corriger_en_urgence' && !urgenceEtayee) {
+  if (verifiable) {
+    verdictFinal = 'a_corriger';
+    alertes.push(`urgence non étayée (ni KEV, ni EPSS ≥ ${EPSS_URGENCE * 100} %) : ramenée à a_corriger`);
+  } else {
+    alertes.push('urgence non vérifiable (pas de CVE, donc ni KEV ni EPSS) : à confirmer par l\'analyste');
+  }
+}
+
+// ---------- 2 ter. Affirmations du LLM contredites par les données ----------
+if (llm) {
+  const j = llm.justification;
+  if (base.kev === false && /\bKEV\b|exploit\p{L}*\s+activement|activement\s+exploit/iu.test(j)) {
+    alertes.push('le LLM affirme une exploitation active, mais la CVE n\'est pas dans KEV');
+  }
+  if (epss != null && epss < EPSS_URGENCE && /(probabilit\p{L}*\s+(d'exploitation\s+)?(élevée|forte|haute|importante))|(forte|haute)\s+probabilit/iu.test(j)) {
+    alertes.push(`le LLM affirme une forte probabilité d'exploitation, mais EPSS = ${(epss * 100).toFixed(1)} %`);
+  }
+}
+if (alertes.length) regleAppliquee += ` | ${alertes.join(' | ')}`;
+
 // ---------- 3. Liens de décision signés ----------
 // Le préfixe "vuln:" sépare les domaines : un lien signé pour une vulnérabilité ne vaut rien sur
 // le webhook des alertes, et inversement.
@@ -78,6 +109,7 @@ lines.push(
   '',
   `<b>Gravité</b> : ${esc(graviteFinale)} (règle) | <b>Verdict proposé</b> : ${esc(verdictFinal)}`,
   `<i>${esc(regleAppliquee)}</i>`,
+  ...alertes.map((a) => `<b>Attention</b> : ${esc(a)}`),
   '',
 );
 if (status === 'ok') {
