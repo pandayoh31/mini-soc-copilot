@@ -14,9 +14,9 @@
         0,
         0
       ],
-      "id": "c722d1af-a70f-4107-8f84-0f28c75fc5c0",
+      "id": "78fccf01-7996-41a8-b8a4-e32c27ceff01",
       "name": "Rapport de scan",
-      "webhookId": "f7bf3181-3009-4afd-924d-1a357ac2342c",
+      "webhookId": "55cdd7be-4c45-4523-b30b-a672fcf914bf",
       "credentials": {
         "httpHeaderAuth": {
           "id": "A_RECONFIGURER",
@@ -34,7 +34,7 @@
         220,
         0
       ],
-      "id": "6d4719d7-1f3a-4535-9d76-f8946951d770",
+      "id": "e70477cf-54cc-43ea-aac3-bc932f27914f",
       "name": "Normaliser les résultats"
     },
     {
@@ -47,7 +47,7 @@
         440,
         -220
       ],
-      "id": "7bc56a84-d749-4f14-a7e9-cf6f59736d37",
+      "id": "9e2546aa-fb85-43be-832f-d126b4182ae5",
       "name": "Empreintes du scan"
     },
     {
@@ -64,7 +64,7 @@
         660,
         -220
       ],
-      "id": "d86e604b-b083-4dfb-8f85-9da56d3ceed6",
+      "id": "85e13743-5fcf-4696-98ea-8b338ad74222",
       "name": "Clôturer les corrigés",
       "credentials": {
         "postgres": {
@@ -84,7 +84,7 @@
           },
           "conditions": [
             {
-              "id": "cd51769b-3bb8-4c15-8e6d-d54f030a2379",
+              "id": "1d10ea44-ee71-47d8-8962-f7831e662b32",
               "leftValue": "={{ !$json._aucun }}",
               "rightValue": "",
               "operator": {
@@ -104,7 +104,7 @@
         440,
         0
       ],
-      "id": "20595dde-14a6-4b84-8f42-bceb6317fcb9",
+      "id": "7c28c8ac-0f1d-46e2-9942-687d031e17a7",
       "name": "Findings réels ?"
     },
     {
@@ -121,7 +121,7 @@
         660,
         0
       ],
-      "id": "0fd4db64-c2ea-4f6f-b313-b59104c179cb",
+      "id": "099557d2-404c-4ccd-b328-9aa83557f526",
       "name": "Enregistrer",
       "credentials": {
         "postgres": {
@@ -140,7 +140,7 @@
         880,
         0
       ],
-      "id": "eb36c8c3-9fdd-412b-9a42-40f9b0ef9074",
+      "id": "97035f67-19b1-4e90-bf7d-b517017a5d47",
       "name": "Prioriser"
     },
     {
@@ -156,7 +156,7 @@
         1100,
         0
       ],
-      "id": "4135d297-da6b-4099-8441-9727dd9af11f",
+      "id": "811bb86d-20b4-4a17-a6e3-5e2bf719ca34",
       "name": "KEV CISA",
       "onError": "continueRegularOutput"
     },
@@ -186,13 +186,13 @@
         1320,
         0
       ],
-      "id": "29a6d23f-5a4d-4c57-a0b3-ec85b9b26dd1",
+      "id": "74d15845-20e3-4b99-aa93-a17fbaa8a913",
       "name": "EPSS",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Workflow 3 — Nœud Code « Enrichir & règle »  —  Mode : Run Once for All Items\n// Placé après les nœuds HTTP « KEV CISA » puis « EPSS » (tous deux réglés sur On Error : Continue).\n// 1. Ajoute à chaque finding : présence dans CISA KEV, score EPSS.\n// 2. Calcule la gravité par règle et le PLANCHER de verdict : l'IA pourra aggraver, jamais descendre dessous.\n// 3. Classe les findings et n'envoie au LLM que les N plus prioritaires (le reste est trié par la règle).\n\nconst N_LLM = 8; // ~94 s par appel sur CPU : 8 findings ≈ 13 min, pendant lesquels les alertes Wazuh attendent en file\n\nconst p = $('Prioriser').first().json;\nconst kevJson = $('KEV CISA').first().json || {};\nconst kevList = Array.isArray(kevJson.vulnerabilities) ? kevJson.vulnerabilities : [];\nconst kevDispo = kevList.length > 0;\nconst kev = new Map(kevList.map((v) => [v.cveID, v]));\nconst epssJson = $input.first().json || {};\nconst epss = new Map((epssJson.data || []).map((d) => [d.cve, { epss: Number(d.epss), pct: Number(d.percentile) }]));\n\nconst NIV = ['faible', 'moyenne', 'haute', 'critique'];\nconst VER = ['faux_positif_probable', 'a_corriger', 'corriger_en_urgence'];\nconst maxN = (a, b) => NIV[Math.max(NIV.indexOf(a), NIV.indexOf(b))];\nconst maxV = (a, b) => VER[Math.max(VER.indexOf(a), VER.indexOf(b))];\nconst deCvss = (s) => (s >= 9 ? 'critique' : s >= 7 ? 'haute' : s >= 4 ? 'moyenne' : 'faible');\n\nconst out = (p.a_trier || []).map((r) => {\n  const k = r.cve ? kev.get(r.cve) : null;\n  const e = r.cve ? epss.get(r.cve) : null;\n  const raisons = [];\n  let g = NIV.includes(r.severite_outil) ? r.severite_outil : 'faible';\n  let plancher = 'faux_positif_probable';\n\n  if (r.cvss != null) {\n    g = maxN(g, deCvss(Number(r.cvss)));\n    if (Number(r.cvss) >= 9) { plancher = maxV(plancher, 'a_corriger'); raisons.push(`CVSS ${r.cvss}`); }\n  }\n  if (e && e.epss >= 0.5) { g = maxN(g, 'haute'); plancher = maxV(plancher, 'a_corriger'); raisons.push(`EPSS ${(e.epss * 100).toFixed(1)} %`); }\n  else if (e && e.epss >= 0.1) { g = maxN(g, 'moyenne'); raisons.push(`EPSS ${(e.epss * 100).toFixed(1)} %`); }\n  if (r.outil === 'zap' && r.severite_outil === 'haute' && ['haute', 'confirmée'].includes(r.confiance)) {\n    plancher = maxV(plancher, 'a_corriger'); raisons.push('DAST risque élevé, confiance haute');\n  }\n  if (k) { g = 'critique'; plancher = 'corriger_en_urgence'; raisons.push(`CISA KEV depuis le ${k.dateAdded}`); }\n\n  const priorite = NIV.indexOf(g) * 100 + (k ? 1000 : 0) + Math.round((e ? e.epss : 0) * 100) + Math.min(Number(r.occurrences) || 1, 20);\n  return {\n    ...r,\n    // KEV inconnu (catalogue injoignable) = null, jamais false : « pas dans KEV » serait une affirmation fausse\n    kev: r.cve && kevDispo ? Boolean(k) : null,\n    kev_date_ajout: k ? k.dateAdded : null,\n    kev_ransomware: k ? k.knownRansomwareCampaignUse : null,\n    kev_action: k ? String(k.requiredAction || '').slice(0, 200) : null,\n    kev_disponible: kevDispo,\n    epss: e ? e.epss : null,\n    epss_percentile: e ? e.pct : null,\n    gravite_regle: g,\n    plancher,\n    raisons_regle: raisons,\n    priorite,\n  };\n});\n\nout.sort((a, b) => b.priorite - a.priorite);\nreturn out.map((f, i) => ({ json: { ...f, pour_llm: i < N_LLM, rang: i + 1, total_a_trier: out.length } }));\n"
+        "jsCode": "// Workflow 3 — Nœud Code « Enrichir & règle »  —  Mode : Run Once for All Items\n// Placé après les nœuds HTTP « KEV CISA » puis « EPSS » (tous deux réglés sur On Error : Continue).\n// 1. Ajoute à chaque finding : présence dans CISA KEV, score EPSS.\n// 2. Calcule la gravité par règle et le PLANCHER de verdict : l'IA pourra aggraver, jamais descendre dessous.\n// 3. Classe les findings et n'envoie au LLM que les N plus prioritaires (le reste est trié par la règle).\n\nconst N_LLM = 8; // ~94 s par appel sur CPU : 8 findings ≈ 13 min, pendant lesquels les alertes Wazuh attendent en file\n\nconst p = $('Prioriser').first().json;\nconst kevJson = $('KEV CISA').first().json || {};\nconst kevList = Array.isArray(kevJson.vulnerabilities) ? kevJson.vulnerabilities : [];\nconst kevDispo = kevList.length > 0;\nconst kev = new Map(kevList.map((v) => [v.cveID, v]));\nconst epssJson = $input.first().json || {};\nconst epss = new Map((epssJson.data || []).map((d) => [d.cve, { epss: Number(d.epss), pct: Number(d.percentile) }]));\n\nconst NIV = ['faible', 'moyenne', 'haute', 'critique'];\nconst VER = ['faux_positif_probable', 'a_corriger', 'corriger_en_urgence'];\nconst maxN = (a, b) => NIV[Math.max(NIV.indexOf(a), NIV.indexOf(b))];\nconst maxV = (a, b) => VER[Math.max(VER.indexOf(a), VER.indexOf(b))];\nconst deCvss = (s) => (s >= 9 ? 'critique' : s >= 7 ? 'haute' : s >= 4 ? 'moyenne' : 'faible');\n\nconst out = (p.a_trier || []).map((r) => {\n  const k = r.cve ? kev.get(r.cve) : null;\n  const e = r.cve ? epss.get(r.cve) : null;\n  const raisons = [];\n  let g = NIV.includes(r.severite_outil) ? r.severite_outil : 'faible';\n  let plancher = 'faux_positif_probable';\n\n  if (r.cvss != null) {\n    g = maxN(g, deCvss(Number(r.cvss)));\n    if (Number(r.cvss) >= 9) { plancher = maxV(plancher, 'a_corriger'); raisons.push(`CVSS ${r.cvss}`); }\n  }\n  if (e && e.epss >= 0.5) { g = maxN(g, 'haute'); plancher = maxV(plancher, 'a_corriger'); raisons.push(`EPSS ${(e.epss * 100).toFixed(1)} %`); }\n  else if (e && e.epss >= 0.1) { g = maxN(g, 'moyenne'); raisons.push(`EPSS ${(e.epss * 100).toFixed(1)} %`); }\n  if (r.outil === 'zap' && r.severite_outil === 'haute' && ['haute', 'confirmée'].includes(r.confiance)) {\n    plancher = maxV(plancher, 'a_corriger'); raisons.push('DAST risque élevé, confiance haute');\n  }\n  if (k) { g = 'critique'; plancher = 'corriger_en_urgence'; raisons.push(`CISA KEV depuis le ${k.dateAdded}`); }\n\n  // Priorité par paliers, du plus au moins probable d'être exploité (constat du 28/11 : classer d'abord\n  // par gravité envoyait au LLM 6 CVE à CVSS >= 9 mais EPSS < 10 %, et laissait de côté la seule CVE\n  // à EPSS 20,6 %). Palier : KEV > EPSS >= 50 % > EPSS >= 10 % > le reste ; dans un palier, l'EPSS\n  // puis la gravité départagent.\n  const pe = e ? e.epss : 0;\n  const palier = k ? 3 : pe >= 0.5 ? 2 : pe >= 0.1 ? 1 : 0;\n  const priorite = palier * 10000 + Math.round(pe * 1000) + NIV.indexOf(g) * 100 + Math.min(Number(r.occurrences) || 1, 20);\n  return {\n    ...r,\n    // KEV inconnu (catalogue injoignable) = null, jamais false : « pas dans KEV » serait une affirmation fausse\n    kev: r.cve && kevDispo ? Boolean(k) : null,\n    kev_date_ajout: k ? k.dateAdded : null,\n    kev_ransomware: k ? k.knownRansomwareCampaignUse : null,\n    kev_action: k ? String(k.requiredAction || '').slice(0, 200) : null,\n    kev_disponible: kevDispo,\n    epss: e ? e.epss : null,\n    epss_percentile: e ? e.pct : null,\n    gravite_regle: g,\n    plancher,\n    raisons_regle: raisons,\n    priorite,\n  };\n});\n\nout.sort((a, b) => b.priorite - a.priorite);\nreturn out.map((f, i) => ({ json: { ...f, pour_llm: i < N_LLM, rang: i + 1, total_a_trier: out.length } }));\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -200,7 +200,7 @@
         1540,
         0
       ],
-      "id": "959f80de-d3e7-4f30-9185-1c4c3ebbf007",
+      "id": "88211d3b-89ad-4d2f-bb58-23009eeace2c",
       "name": "Enrichir & règle"
     },
     {
@@ -214,7 +214,7 @@
           },
           "conditions": [
             {
-              "id": "0e697436-702b-4a94-93a8-d1754e522b5c",
+              "id": "40d88631-27b5-4d9a-afb4-717178e0fa76",
               "leftValue": "={{ $json.pour_llm }}",
               "rightValue": "",
               "operator": {
@@ -234,7 +234,7 @@
         1760,
         0
       ],
-      "id": "8c9aa40a-7052-4a08-84ce-11e9efaec85c",
+      "id": "a3576152-826d-4339-9231-2bfea85b487e",
       "name": "Pour le LLM ?"
     },
     {
@@ -248,7 +248,7 @@
           },
           "conditions": [
             {
-              "id": "6d1f4100-c14d-46ed-8da2-9a6fefd79ec1",
+              "id": "229dabae-2d04-4b7a-91df-ada670928a57",
               "leftValue": "={{ $json.cve || '' }}",
               "rightValue": "",
               "operator": {
@@ -268,7 +268,7 @@
         1980,
         -120
       ],
-      "id": "9fabb600-71b1-4175-9126-c19513fb1865",
+      "id": "bdbcbb44-3cbb-45cc-94a6-51486ffd5f1b",
       "name": "CVE ?"
     },
     {
@@ -290,7 +290,7 @@
         2200,
         -240
       ],
-      "id": "f8449a62-bcc9-44ff-a301-16e441a28b8f",
+      "id": "da776f4a-b2dd-438d-88ec-2edc17d54f30",
       "name": "NVD",
       "onError": "continueRegularOutput"
     },
@@ -305,7 +305,7 @@
         2420,
         -240
       ],
-      "id": "7ada204e-e729-40bd-9402-a74f82a4284e",
+      "id": "b1208010-d099-4cde-8d61-e846084de18b",
       "name": "Lire NVD"
     },
     {
@@ -319,7 +319,7 @@
         2640,
         -120
       ],
-      "id": "3acee09f-609d-458d-9bba-5e64a1cf7c44",
+      "id": "649a85a8-6e39-460e-bd7f-1c0dfda60599",
       "name": "Préparer la requête LLM"
     },
     {
@@ -345,7 +345,7 @@
         2860,
         -120
       ],
-      "id": "d21551d1-87b1-42ad-aeb3-1a147d4d176e",
+      "id": "685bb54e-8eb0-4a06-b303-4f7aaed58396",
       "name": "Ollama",
       "onError": "continueRegularOutput"
     },
@@ -360,7 +360,7 @@
         3080,
         -120
       ],
-      "id": "c33223ab-fd70-4da7-8438-575f9975a150",
+      "id": "bf948465-74d0-43a6-b30d-5bbb2da78c1e",
       "name": "Valider la sortie"
     },
     {
@@ -377,7 +377,7 @@
         3300,
         -120
       ],
-      "id": "37ae9ac0-c84f-4654-ad24-01efb5e3e3d7",
+      "id": "792b380b-f1a3-41e6-8651-bbeaa627ec8e",
       "name": "Mettre à jour (IA)",
       "credentials": {
         "postgres": {
@@ -402,9 +402,9 @@
         3520,
         -120
       ],
-      "id": "6a33ecb1-0fed-4a52-a2f9-9c7648e601e1",
+      "id": "b4adadfe-b524-4885-9351-66abfacdd3a6",
       "name": "Telegram",
-      "webhookId": "b646c85f-abee-422d-8670-4fa5aa596e8c",
+      "webhookId": "a87f427e-6184-4f31-b129-7600ff952d20",
       "onError": "continueRegularOutput",
       "credentials": {
         "telegramApi": {
@@ -424,7 +424,7 @@
         1980,
         160
       ],
-      "id": "2e078214-9ccb-4283-9fab-7488923e7551",
+      "id": "5ac4f8c6-75e2-4517-b5be-1750af7dbfc7",
       "name": "Verdict par règle"
     },
     {
@@ -441,7 +441,7 @@
         2200,
         160
       ],
-      "id": "9c00d921-49c3-412e-8d14-75b78c8c901b",
+      "id": "9997da8e-f4cb-46aa-b9cc-61f2320fbc08",
       "name": "Mettre à jour (règle)",
       "credentials": {
         "postgres": {
@@ -460,7 +460,7 @@
         2420,
         160
       ],
-      "id": "cbea6c9a-8413-40e8-94e3-5c332b658c89",
+      "id": "5758a611-d510-4588-b856-1287ea7a424f",
       "name": "Résumé"
     },
     {
@@ -479,9 +479,9 @@
         2640,
         160
       ],
-      "id": "868f5204-d96d-40ec-862c-4022a756d364",
+      "id": "caa2f0a0-6035-4f9b-bfe5-f730d64eea55",
       "name": "Telegram résumé",
-      "webhookId": "f6356c9d-fca1-4245-9ff6-6dde2c9b24a5",
+      "webhookId": "9d5a2988-a57f-4cd5-94a2-8f4feb4a6213",
       "onError": "continueRegularOutput",
       "credentials": {
         "telegramApi": {

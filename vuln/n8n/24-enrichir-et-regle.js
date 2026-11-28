@@ -38,7 +38,13 @@ const out = (p.a_trier || []).map((r) => {
   }
   if (k) { g = 'critique'; plancher = 'corriger_en_urgence'; raisons.push(`CISA KEV depuis le ${k.dateAdded}`); }
 
-  const priorite = NIV.indexOf(g) * 100 + (k ? 1000 : 0) + Math.round((e ? e.epss : 0) * 100) + Math.min(Number(r.occurrences) || 1, 20);
+  // Priorité par paliers, du plus au moins probable d'être exploité (constat du 28/11 : classer d'abord
+  // par gravité envoyait au LLM 6 CVE à CVSS >= 9 mais EPSS < 10 %, et laissait de côté la seule CVE
+  // à EPSS 20,6 %). Palier : KEV > EPSS >= 50 % > EPSS >= 10 % > le reste ; dans un palier, l'EPSS
+  // puis la gravité départagent.
+  const pe = e ? e.epss : 0;
+  const palier = k ? 3 : pe >= 0.5 ? 2 : pe >= 0.1 ? 1 : 0;
+  const priorite = palier * 10000 + Math.round(pe * 1000) + NIV.indexOf(g) * 100 + Math.min(Number(r.occurrences) || 1, 20);
   return {
     ...r,
     // KEV inconnu (catalogue injoignable) = null, jamais false : « pas dans KEV » serait une affirmation fausse

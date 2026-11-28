@@ -41,6 +41,12 @@ Clic ──> /webhook/vuln-decision ──> signature vérifiée ──> décisi
 
 La dernière ligne est voulue : sur du SAST, la valeur de l'IA est justement d'écarter les faux positifs.
 
+### L'ordre de passage vers l'IA (corrigé le 28/11)
+
+Seuls les 8 findings les plus prioritaires vont au LLM. La priorité se fait par paliers : KEV, puis EPSS ≥ 50 %, puis EPSS ≥ 10 %, puis le reste. Dans un même palier, l'EPSS puis la gravité départagent.
+
+Avant cette correction, le classement se faisait d'abord par gravité. Résultat sur Juice Shop : les 6 CVE à CVSS ≥ 9, mais avec un EPSS < 10 %, passaient devant la seule CVE à 20,6 % d'EPSS (lodash, injection de commande), qui finissait dans le résumé, sans IA.
+
 ### Le plafond (ajouté le 28/11)
 
 Le premier scan Trivy a montré l'excès inverse : le LLM classait toutes les CVE critiques en `corriger_en_urgence`, sans KEV ni EPSS notable, et justifiait parfois par un fait faux (« exploitée activement (KEV) »).
