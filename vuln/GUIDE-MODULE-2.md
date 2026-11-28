@@ -250,6 +250,7 @@ Dans le tableau « Structure du dépôt », ajoute la ligne `vuln/` : scans, tes
 
 - Une seule application cible, et un seul analyste pour décider.
 - La clôture se fait par cible : un scan Semgrep restreint à un seul fichier clôturerait à tort les findings des autres fichiers.
+- Pas de clôture automatique pour ZAP : sa couverture varie d'un scan à l'autre (736 puis 203 URL explorées le 28/11). Un finding DAST absent n'est pas un finding corrigé ; la correction se constate à la main.
 - Le dédoublonnage Semgrep se fait par règle et par fichier : corriger une occurrence sur deux ne clôture pas le finding.
 - Une régression (un finding corrigé qui revient) rouvre la ligne, mais ne renvoie pas de message à l'analyste.
 - La NVD sans clé d'API limite l'enrichissement à 1 CVE toutes les 6,5 s. Une clé gratuite le permet 10 fois plus vite.

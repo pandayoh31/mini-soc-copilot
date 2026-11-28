@@ -144,7 +144,8 @@ Chaîne : `scan.sh` → webhook n8n (même jeton que Wazuh) → normalisation de
 | 1 à 2 réponses IA sur 8 : les requêtes partaient en parallèle et expiraient à 180 s | Délai porté à 15 min, une requête à la fois |
 | L'IA classait tout en urgence | Plafond fondé sur KEV et EPSS, consigne ajoutée au prompt : l'IA propose désormais elle-même `a_corriger` |
 | Classée d'abord par gravité, la seule CVE à EPSS 20,6 % (lodash, injection de commande) n'allait pas au LLM | Priorité par paliers KEV / EPSS |
-| Le scan ZAP actif a suivi des liens sortants : 5 des 8 findings envoyés au LLM portaient sur facebook.com et owasp.org, hors périmètre | ZAP isolé sur un réseau Docker sans sortie Internet, `scan.sh` refuse de scanner sinon, et le normaliseur écarte tout hôte hors liste |
+| Le scan ZAP actif a suivi des liens sortants : 5 des 8 findings envoyés au LLM portaient sur facebook.com et owasp.org, hors périmètre | ZAP isolé sur un réseau Docker sans sortie Internet, `scan.sh` refuse de scanner sinon, et le normaliseur écarte tout hôte hors liste |. Vérifié par un nouveau scan : aucun hôte externe |
+| Ce 2e scan actif n'a exploré que 203 URL (contre 736) et n'a retrouvé ni l'injection SQL du login ni l'open redirect, toujours présents : ils ont été clôturés à tort comme « corrigés » | Plus de clôture automatique pour le DAST : un finding absent d'un scan ZAP n'a pas été retesté, il n'est pas corrigé |
 
 ### Tests de sécurité du module
 
@@ -202,6 +203,7 @@ Puis importer `exports/workflow-tri.json` et `exports/workflow-decision.json` da
 - n8n en HTTP sur un réseau privé ; liens de décision sans expiration.
 - Module 2 : une seule application cible et un seul analyste ; ZAP en mode passif, qui ne voit pas les injections SQL trouvées par Semgrep.
 - Le délai de correction s'arrête à la correction du code : l'image qui tourne n'est pas reconstruite, ZAP verrait toujours la faille.
+- Couverture du DAST variable d'un scan à l'autre : un « PASS » de ZAP ne prouve pas l'absence de faille.
 - Au-delà de 8 findings par scan, le tri se fait par la règle seule, et un finding sans CVE (SAST, DAST, avis GHSA) ne bénéficie pas de la priorité par EPSS.
 
 ## Avertissement

@@ -14,9 +14,9 @@
         0,
         0
       ],
-      "id": "5b7d1ad3-fdb7-4c93-b2c7-e536411e95e4",
+      "id": "f8d983bb-62bc-4c06-9799-b75afbb62c76",
       "name": "Rapport de scan",
-      "webhookId": "eb59fd69-4eb0-4767-a336-6129635a160e",
+      "webhookId": "88a3cbb1-9426-429b-9f2b-9592aea52389",
       "credentials": {
         "httpHeaderAuth": {
           "id": "A_RECONFIGURER",
@@ -34,12 +34,12 @@
         220,
         0
       ],
-      "id": "09ee7f49-a969-43d0-8551-0cee5a84dfc0",
+      "id": "56b81454-9c9b-45d9-b032-94d9afe47755",
       "name": "Normaliser les résultats"
     },
     {
       "parameters": {
-        "jsCode": "// Workflow 3 — Nœud Code « Empreintes du scan »  —  Mode : Run Once for All Items\n// Résume le scan en un seul item : outil, cible et liste des empreintes vues.\n// Sert au nœud « Clôturer les corrigés » : un finding ouvert de cette cible qui n'est plus dans la liste\n// a disparu, donc il est corrigé (c'est ce qui donne le délai de correction).\n\nconst all = $input.all().map((i) => i.json);\nconst first = all[0] || {};\nconst empreintes = all\n  .filter((j) => !j._aucun)\n  .map((j) => j.empreinte)\n  .filter((e) => /^[0-9a-f]{64}$/.test(e || ''));\n\nreturn [{ json: { outil: first.outil, cible: first.cible, scan_id: first.scan_id, nb: empreintes.length, empreintes: empreintes.join(',') } }];\n"
+        "jsCode": "// Workflow 3 — Nœud Code « Empreintes du scan »  —  Mode : Run Once for All Items\n// Résume le scan en un seul item : outil, cible et liste des empreintes vues.\n// Sert au nœud « Clôturer les corrigés » : un finding ouvert de cette cible qui n'est plus dans la liste\n// a disparu, donc il est corrigé (c'est ce qui donne le délai de correction).\n\nconst all = $input.all().map((i) => i.json);\nconst first = all[0] || {};\n\n// Pas de clôture automatique pour le DAST. Constat du 28/11 : un 2e scan ZAP actif a exploré 203 URL au lieu\n// de 736 et n'a pas retrouvé l'injection SQL du login ni l'open redirect, qui sont pourtant toujours là.\n// L'absence d'un finding DAST veut dire « pas testé cette fois », pas « corrigé ». SAST et SCA lisent tout\n// le code ou toute l'image à chaque fois : pour eux, l'absence vaut correction.\nif (first.outil === 'zap') return [];\nconst empreintes = all\n  .filter((j) => !j._aucun)\n  .map((j) => j.empreinte)\n  .filter((e) => /^[0-9a-f]{64}$/.test(e || ''));\n\nreturn [{ json: { outil: first.outil, cible: first.cible, scan_id: first.scan_id, nb: empreintes.length, empreintes: empreintes.join(',') } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -47,7 +47,7 @@
         440,
         -220
       ],
-      "id": "beb74568-77f9-4e54-9fdb-96d97f58226f",
+      "id": "f570b041-3b6f-4be2-b632-bc55bd8716a8",
       "name": "Empreintes du scan"
     },
     {
@@ -64,7 +64,7 @@
         660,
         -220
       ],
-      "id": "97a4ae48-50e9-4f21-b40d-eeec382f9049",
+      "id": "fca95757-bfce-4d35-bcdc-cc82627d56cd",
       "name": "Clôturer les corrigés",
       "credentials": {
         "postgres": {
@@ -84,7 +84,7 @@
           },
           "conditions": [
             {
-              "id": "a6cbe973-9665-43e5-9ea2-d4d8db84e25f",
+              "id": "94051769-2442-44dc-b48d-db8765e178eb",
               "leftValue": "={{ !$json._aucun }}",
               "rightValue": "",
               "operator": {
@@ -104,7 +104,7 @@
         440,
         0
       ],
-      "id": "534b477c-ee1a-46be-9205-be8e333f67e7",
+      "id": "d93f7dfd-d537-46c1-82b2-9b442388bd44",
       "name": "Findings réels ?"
     },
     {
@@ -121,7 +121,7 @@
         660,
         0
       ],
-      "id": "9abd8f18-56f3-4990-b963-dc0be9dfd108",
+      "id": "46735665-c132-46b5-825b-23760c2d896b",
       "name": "Enregistrer",
       "credentials": {
         "postgres": {
@@ -140,7 +140,7 @@
         880,
         0
       ],
-      "id": "199992c0-093e-421f-b8f6-b3cd3b63e100",
+      "id": "dc0b5e6d-cf2d-4693-b79b-8b9ae0754f5d",
       "name": "Prioriser"
     },
     {
@@ -156,7 +156,7 @@
         1100,
         0
       ],
-      "id": "37dd4c1e-d135-4b1f-bc6b-f32cfba8bf85",
+      "id": "e338623f-54fb-4391-9d21-f59c63f15017",
       "name": "KEV CISA",
       "onError": "continueRegularOutput"
     },
@@ -186,7 +186,7 @@
         1320,
         0
       ],
-      "id": "a10aed65-6d7b-45c1-be90-c598f3438453",
+      "id": "6cdc96e2-e0fe-459a-ae5f-f9fb0d96ec07",
       "name": "EPSS",
       "onError": "continueRegularOutput"
     },
@@ -200,7 +200,7 @@
         1540,
         0
       ],
-      "id": "fecbffa3-f885-4816-bc1a-8c6f605cc3f7",
+      "id": "b875605a-4f1c-45ae-b731-209303ab0cc7",
       "name": "Enrichir & règle"
     },
     {
@@ -214,7 +214,7 @@
           },
           "conditions": [
             {
-              "id": "7fae2516-3c56-40dd-b8e6-2683d3926326",
+              "id": "23d37496-5f2a-4963-b297-1dd0cb1d8565",
               "leftValue": "={{ $json.pour_llm }}",
               "rightValue": "",
               "operator": {
@@ -234,7 +234,7 @@
         1760,
         0
       ],
-      "id": "a9c4aff7-10b7-4ea3-aef4-9ed87d941467",
+      "id": "c186ebcd-acd2-44de-923b-62a62308c927",
       "name": "Pour le LLM ?"
     },
     {
@@ -248,7 +248,7 @@
           },
           "conditions": [
             {
-              "id": "cf9c9b06-fd20-454a-868b-9e45dd365e3f",
+              "id": "3f1ff2b3-ae44-4484-9e50-1e1380aaf26c",
               "leftValue": "={{ $json.cve || '' }}",
               "rightValue": "",
               "operator": {
@@ -268,7 +268,7 @@
         1980,
         -120
       ],
-      "id": "253de749-410d-4413-924f-81dc09940487",
+      "id": "55b57479-63e8-409c-97e4-2b28c2f18322",
       "name": "CVE ?"
     },
     {
@@ -290,7 +290,7 @@
         2200,
         -240
       ],
-      "id": "7675bdb2-8a54-4c15-9d1e-a88d32379a44",
+      "id": "bab5fba1-10ab-4852-a318-43bd4798fdaf",
       "name": "NVD",
       "onError": "continueRegularOutput"
     },
@@ -305,7 +305,7 @@
         2420,
         -240
       ],
-      "id": "a8751fc4-7232-4507-9882-f8f946fe13e2",
+      "id": "5d596180-143a-4e3b-ba40-8b1ea6233322",
       "name": "Lire NVD"
     },
     {
@@ -319,7 +319,7 @@
         2640,
         -120
       ],
-      "id": "9ba25875-c82e-41a1-b679-5b40ca427439",
+      "id": "005bc665-5cd8-471a-9629-adaf82b41919",
       "name": "Préparer la requête LLM"
     },
     {
@@ -345,7 +345,7 @@
         2860,
         -120
       ],
-      "id": "b2a6e678-b90b-4284-8dac-ec55ec1b92b7",
+      "id": "5e80484b-3b70-44e1-a039-4009ec216dc2",
       "name": "Ollama",
       "onError": "continueRegularOutput"
     },
@@ -360,7 +360,7 @@
         3080,
         -120
       ],
-      "id": "3eee19b1-56d4-4e81-90ef-17e0c6c4c28e",
+      "id": "6342c0f9-1623-4062-8e8f-af654c1dd23c",
       "name": "Valider la sortie"
     },
     {
@@ -377,7 +377,7 @@
         3300,
         -120
       ],
-      "id": "985a5d5a-81e1-4236-a1a1-2db026ae11bf",
+      "id": "347bfde1-bd9c-4fae-b2cc-a330d4f3b140",
       "name": "Mettre à jour (IA)",
       "credentials": {
         "postgres": {
@@ -402,9 +402,9 @@
         3520,
         -120
       ],
-      "id": "3a410aba-c5c6-496b-82ce-dd57574f21f0",
+      "id": "a7b34d40-3d2d-4378-845b-3a6c894a1b68",
       "name": "Telegram",
-      "webhookId": "ef853d6b-5c68-43e3-ab48-b2da3325002a",
+      "webhookId": "7cbcd2cc-b0b6-4c9c-9d07-55ddf172ce10",
       "onError": "continueRegularOutput",
       "credentials": {
         "telegramApi": {
@@ -424,7 +424,7 @@
         1980,
         160
       ],
-      "id": "5eb458eb-23ff-438f-9ab3-8fe32e4e241d",
+      "id": "7db5cfa2-46f9-449e-aaa5-ce5252f5afe8",
       "name": "Verdict par règle"
     },
     {
@@ -441,7 +441,7 @@
         2200,
         160
       ],
-      "id": "7d3038e6-3e4e-48ec-bc9a-d2dda5cc6c15",
+      "id": "d8b14970-672f-41ee-83dc-e598dba54fd2",
       "name": "Mettre à jour (règle)",
       "credentials": {
         "postgres": {
@@ -460,7 +460,7 @@
         2420,
         160
       ],
-      "id": "4063d1cf-e89d-4d0d-b0fc-acd283e0021a",
+      "id": "98aac2f7-7254-43d0-bca7-8541d0f30c89",
       "name": "Résumé"
     },
     {
@@ -479,9 +479,9 @@
         2640,
         160
       ],
-      "id": "5da58ef5-f398-458c-894c-053422686c81",
+      "id": "0ef3c0e7-c319-4d83-b512-ec8e44ce23b2",
       "name": "Telegram résumé",
-      "webhookId": "f572bbdd-13bd-4231-b92e-1d59f93a493d",
+      "webhookId": "c749f3d2-fd33-4082-9767-a52e24c4f7d2",
       "onError": "continueRegularOutput",
       "credentials": {
         "telegramApi": {
