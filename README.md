@@ -135,6 +135,7 @@ Chaîne : `scan.sh` → webhook n8n (même jeton que Wazuh) → normalisation de
 | Trivy | 7 CVE critiques sur 7 en « urgence », dont 2 justifiées par une exploitation active inventée | KEV et EPSS ⇒ ajout du plafond et de la détection des faits contredits |
 | Semgrep | Même verdict et même justification pour 3 `sendFile` d'apparence identique ; secret JWT jugé « peu exploitable » alors que le code est public | La lecture du code : 1 vrai positif (contrôle d'extension avant normalisation, CWE-180), 2 faux positifs (`/` refusé) |
 | ZAP | Gravité « faible » 8 fois sur 8, protections inventées (« probablement protégé par d'autres mécanismes ») | Les URL de la preuve : clickjacking et session ID sur `/socket.io`, donc 2 faux positifs |
+| ZAP actif (règle seule) | 31 « fichiers de sauvegarde exposés » (`/ftp/quarantine.bak`, `.zip`, `.tar`…) en `200 OK` | Le contenu de la réponse : la page d'accueil de l'application (repli de la SPA pour toute URL inconnue), pas un fichier. Faux positif |
 
 ### Ce que les tests ont changé
 
