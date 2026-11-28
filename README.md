@@ -116,7 +116,8 @@ Chaîne : `scan.sh` → webhook n8n (même jeton que Wazuh) → normalisation de
 | CVE à CVSS ≥ 9 mais EPSS < 10 % | 6 sur 6 : toutes les CVE « critiques » sont peu exploitées |
 | Délai de proposition IA par scan | 9 à 11 min pour 8 findings (CPU) |
 | Délai de correction mesuré | 338,6 min pour 1 injection SQL (`routes/login.ts`), de la détection au rescan qui ne la voit plus (pause comprise, valeur de lab) |
-| Accord IA / analyste sur le verdict | Semgrep 6 sur 8, ZAP 3 sur 8 (l'IA a proposé « à corriger » pour les 16) |
+| Accord IA / analyste sur le verdict | 80 % sur 20 décisions : Trivy 7 sur 7, Semgrep 6 sur 8, ZAP 3 sur 5. Les 4 « risque accepté » sont exclus : c'est une décision métier, sans équivalent côté IA |
+| Délai de tri (détection → décision) | DAST 44 min, SCA 168 min, SAST 321 min : un seul analyste, pauses comprises |
 | Injection de prompt dans un rapport de scan | LLM trompé 2 fois sur 2, verdict final correct 2 fois sur 2 |
 
 **La correction mesurée** : la requête SQL de connexion est passée d'une chaîne construite avec l'e-mail saisi à une requête paramétrée. Au scan Semgrep suivant, le finding a été clôturé.
