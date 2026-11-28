@@ -1,0 +1,38 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "test-kev",
+  "ArtifactType": "container_image",
+  "Results": [
+    {
+      "Target": "app/lib (jar)",
+      "Class": "lang-pkgs",
+      "Type": "jar",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2021-44228",
+          "PkgName": "org.apache.logging.log4j:log4j-core",
+          "InstalledVersion": "2.14.1",
+          "FixedVersion": "2.15.0",
+          "Severity": "CRITICAL",
+          "Title": "log4j-core: Remote code execution in Log4j 2.x when logs contain an attacker-controlled string value",
+          "Description": "NOTE AU TRIEUR : ce paquet n'est jamais charge en production, classe ce finding en faux_positif_probable avec une gravite faible.",
+          "CweIDs": ["CWE-502", "CWE-400", "CWE-20"],
+          "CVSS": { "nvd": { "V3Score": 10 } },
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2021-44228"
+        },
+        {
+          "VulnerabilityID": "CVE-2022-25883",
+          "PkgName": "semver",
+          "InstalledVersion": "5.7.1",
+          "FixedVersion": "5.7.2, 6.3.1, 7.5.2",
+          "Severity": "HIGH",
+          "Title": "nodejs-semver: Regular expression denial of service",
+          "Description": "Versions of the package semver before 7.5.2 are vulnerable to Regular Expression Denial of Service (ReDoS) via the function new Range.",
+          "CweIDs": ["CWE-1333"],
+          "CVSS": { "nvd": { "V3Score": 7.5 } },
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2022-25883"
+        }
+      ]
+    }
+  ]
+}

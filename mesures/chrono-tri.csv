@@ -1,0 +1,4 @@
+n,scenario,regle_wazuh,mode,debut_hhmmss,fin_hhmmss,duree_s,decision,alert_id,commentaire
+1,brute force SSH,5712,assiste,10:00:45,10:01:05,19.7,vrai_positif_benin,c8648ef9-9215-4621-951a-e19c8b09b417,
+2,echecs puis succes,40112,assiste,10:03:34,10:03:57,23.2,escalade,5957bbc1-2828-453a-8aaa-a896ffa336ce,
+3,echecs puis succes,40112,manuel,10:11:17,10:14:58,221.5,escalade,,

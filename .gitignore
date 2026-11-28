@@ -5,3 +5,6 @@
 # État local de Vagrant (contient des clés SSH privées)
 .vagrant/
 *.log
+# Rapports de scan du module 2 (régénérables)
+vuln/resultats/
+!vuln/versions.env

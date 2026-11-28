@@ -1,0 +1,18 @@
+# Mini SOC Copilot — module 2 : la cible des scans
+# OWASP Juice Shop est VOLONTAIREMENT vulnérable : exposé uniquement sur l'IP host-only de soc-lab,
+# jamais sur Internet. ZAP le joint par le réseau Docker vuln-net.
+#   sudo docker compose -f /vagrant/vuln/docker-compose.vuln.yml --env-file /vagrant/vuln/versions.env up -d
+
+services:
+  juice-shop:
+    image: ${JUICE_IMAGE}
+    container_name: juice-shop
+    restart: unless-stopped
+    ports:
+      - "192.168.56.10:3000:3000"
+    networks:
+      - vuln-net
+
+networks:
+  vuln-net:
+    name: vuln-net

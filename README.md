@@ -24,6 +24,7 @@ Mesurés sur le lab le 22/11/2026, avec 3 scénarios d'attaque : ces chiffres va
 | Échecs du LLM pendant une rafale | 14 sur 14 avant correctif, 0 sur 30 après |
 | Brute force réussis (règle 40112) que l'IA seule sous-estimait | 2 sur 2, relevés en « incident probable » par la règle |
 | Délai moyen de proposition IA (CPU, qwen2.5:7b) | ~94 s |
+| Temps analyste par alerte, tri manuel vs tri assisté (mesure préliminaire, 28/11/2026) | Règle 40112 : 221,5 s en manuel vs 23,2 s en assisté (−90 %) ; règle 5712 : 19,7 s en assisté. 3 tris au total (2 assistés, 1 manuel) |
 
 ## Comment ça marche
 
@@ -112,6 +113,8 @@ Puis importer `exports/workflow-tri.json` et `exports/workflow-decision.json` da
 ## Limites
 
 - Échantillon réduit (lab, 3 scénarios) ; l'accord IA / analyste reste à mesurer sur plus de décisions.
+- Gain de temps mesuré sur 3 tris seulement, faute de temps et parce que le dédoublonnage laisse passer peu d'alertes distinctes par scénario : tendance nette, mais pas encore une mesure. À poursuivre sur 9 alertes par mode, avec la manche assistée jouée en premier pour que l'effet d'apprentissage joue contre l'IA (protocole : `mesures/PROTOCOLE-MESURE.md`).
+- Wazuh détecte mais ne gère pas les cas : impossible d'y escalader, d'assigner ou de clôturer une alerte. En tri manuel, la décision n'est donc tracée que dans le chronométrage ; en tri assisté, n8n et Postgres jouent ce rôle. En production, cette couche reviendrait à un outil de gestion de cas (TheHive, ITSM).
 - Latence d'environ 94 s sur CPU, sous-estimée : l'horodatage part du début du traitement, pas de l'envoi par Wazuh.
 - File d'attente en mémoire : une alerte en attente est perdue si la machine redémarre.
 - Anonymisation irréversible : l'analyste ne retrouve pas le vrai compte derrière un alias. Il faudrait une table de pseudonymisation locale.

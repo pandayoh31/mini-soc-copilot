@@ -52,3 +52,31 @@ SELECT to_char(received_at, 'DD/MM HH24:MI:SS') AS recue, rule_id, left(rule_des
 FROM triage
 ORDER BY received_at DESC
 LIMIT 10;
+
+\echo '=== 7. Temps analyste par alerte : tri manuel vs tri assisté (chronométré, secondes) ==='
+-- Données : mesures/chrono-tri.csv, chargé par outils/charger-chrono.sh (table chrono_tri, sql/03-chrono.sql).
+SELECT mode, count(*) AS alertes,
+       round(avg(duree_s), 1) AS moyenne_s,
+       round((percentile_cont(0.5) WITHIN GROUP (ORDER BY duree_s))::numeric, 1) AS mediane_s,
+       min(duree_s) AS min_s, max(duree_s) AS max_s
+FROM chrono_tri
+WHERE duree_s IS NOT NULL
+GROUP BY mode
+ORDER BY mode DESC;
+
+\echo '=== 7b. Gain par alerte (médianes, moins sensibles à une alerte longue) ==='
+WITH m AS (
+  SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY duree_s) FILTER (WHERE mode = 'manuel')  AS man,
+         percentile_cont(0.5) WITHIN GROUP (ORDER BY duree_s) FILTER (WHERE mode = 'assiste') AS ass
+  FROM chrono_tri
+)
+SELECT round(man::numeric, 1) AS manuel_s, round(ass::numeric, 1) AS assiste_s,
+       round((man - ass)::numeric, 1) AS gain_s_par_alerte,
+       round((100 * (man - ass) / nullif(man, 0))::numeric, 0) AS gain_pct
+FROM m;
+
+\echo '=== 7c. Décisions par mode et par scénario (cohérence manuel / assisté) ==='
+SELECT scenario, mode, decision, count(*) AS nb
+FROM chrono_tri
+GROUP BY 1, 2, 3
+ORDER BY 1, 2, 3;

@@ -1,0 +1,220 @@
+{
+  "name": "SOC - vulnérabilités - Décision",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "vuln-decision",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "02d5fcc0-105c-4997-96a0-4e493a552dbd",
+      "name": "Décision analyste (vuln)",
+      "webhookId": "923012a3-5c98-4188-bd98-5d546c0907f4"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Workflow 4 — Nœud Code « Vérifier la signature »  —  Mode : Run Once for Each Item\n// Clic de l'analyste : /webhook/vuln-decision?id=<uuid>&d=<décision>&t=<signature>\n// Même contrôle que pour les alertes, avec le préfixe \"vuln:\" : un lien d'alerte rejoué ici est refusé.\n// (Le nœud garde le nom « Vérifier la signature » : le nœud « Page de réponse » (11) le référence.)\n\nconst crypto = require('crypto');\nconst q = $json.query || {};\n\nconst DECISIONS = ['faux_positif', 'risque_accepte', 'a_corriger'];\nconst UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;\n\nlet ok = false;\nif (DECISIONS.includes(q.d) && UUID_RE.test(q.id || '') && typeof q.t === 'string' && q.t.length === 32) {\n  const expected = crypto\n    .createHmac('sha256', $env.SOC_HMAC_SECRET)\n    .update(`vuln:${q.id}:${q.d}`)\n    .digest('hex')\n    .slice(0, 32);\n  ok = crypto.timingSafeEqual(Buffer.from(q.t), Buffer.from(expected));\n}\n\nreturn { json: { ok, id: ok ? q.id : null, decision: ok ? q.d : null } };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "149c4407-e10a-4449-9784-2a5a8171e87c",
+      "name": "Vérifier la signature",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "aead4b75-6a0b-4dea-96c7-10499bb2663d",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "4b73626b-81e9-4dea-b371-bce284ff5d42",
+      "name": "Lien valide ?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE vuln\nSET decision = '{{ $json.decision }}', decided_at = now()\nWHERE id = '{{ $json.id }}'::uuid AND decision IS NULL\nRETURNING id;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        720,
+        -160
+      ],
+      "id": "a5a4b012-69d0-4495-ab82-0bad44007216",
+      "name": "Enregistrer la décision",
+      "credentials": {
+        "postgres": {
+          "id": "A_RECONFIGURER",
+          "name": "Postgres account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Workflow 2 — Nœud Code « Page de réponse »  —  Mode : Run Once for Each Item\n// Placé après le nœud Postgres (réglage « Always Output Data » activé).\n// Si l'UPDATE n'a modifié aucune ligne, c'est que la décision avait déjà été prise.\n\nconst decision = $('Vérifier la signature').item.json.decision;\nconst updated = Boolean($json && $json.id);\n\nconst message = updated\n  ? `Décision enregistrée : <b>${decision}</b>.`\n  : 'Cette alerte avait déjà une décision : rien n’a été modifié.';\n\nreturn {\n  json: {\n    html: `<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">\n<title>SOC Copilot</title><body style=\"font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem\">\n<h1 style=\"font-size:1.2rem\">SOC Copilot</h1><p>${message}</p><p>Tu peux fermer cet onglet.</p></body></html>`,\n  },\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        -160
+      ],
+      "id": "2d41c2c4-a5a2-487a-a8df-3b5330fefd68",
+      "name": "Page de réponse"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1168,
+        -160
+      ],
+      "id": "49317c42-0c39-400d-8372-246866809201",
+      "name": "Répondre OK"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Lien invalide",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        96
+      ],
+      "id": "6c818c70-afeb-4a88-9e25-4673612aeaf9",
+      "name": "Répondre 403"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Décision analyste (vuln)": {
+      "main": [
+        [
+          {
+            "node": "Vérifier la signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vérifier la signature": {
+      "main": [
+        [
+          {
+            "node": "Lien valide ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lien valide ?": {
+      "main": [
+        [
+          {
+            "node": "Enregistrer la décision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Répondre 403",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enregistrer la décision": {
+      "main": [
+        [
+          {
+            "node": "Page de réponse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page de réponse": {
+      "main": [
+        [
+          {
+            "node": "Répondre OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

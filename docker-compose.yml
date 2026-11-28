@@ -14,8 +14,11 @@ services:
       TZ: Europe/Paris
     volumes:
       - pg_data:/var/lib/postgresql/data
-      # Le schéma est créé automatiquement au premier démarrage
+      # Les schémas sont créés automatiquement au PREMIER démarrage seulement (base vide).
+      # Base existante : appliquer 02 et 03 à la main (voir vuln/GUIDE-MODULE-2.md, étape 1).
       - ./sql/01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/02-vuln-schema.sql:/docker-entrypoint-initdb.d/02-vuln-schema.sql:ro
+      - ./sql/03-chrono.sql:/docker-entrypoint-initdb.d/03-chrono.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U soc -d soc"]
       interval: 10s
