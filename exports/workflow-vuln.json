@@ -14,9 +14,9 @@
         0,
         0
       ],
-      "id": "a0af4d50-9665-4cbe-9fcb-36873df4ead3",
+      "id": "6c967d97-13b9-426e-9f11-8e2f5ffba0fa",
       "name": "Rapport de scan",
-      "webhookId": "0c386a6a-95e0-419b-b228-1a68ba6b4a6f",
+      "webhookId": "b91ef84c-59a9-45f3-b5b6-1abdda07f9f2",
       "credentials": {
         "httpHeaderAuth": {
           "id": "A_RECONFIGURER",
@@ -34,7 +34,7 @@
         220,
         0
       ],
-      "id": "721c4f7b-c073-4a16-8ac9-1222bba4bac0",
+      "id": "20501af7-bbfe-4db9-9c1b-f6f98892e64c",
       "name": "Normaliser les résultats"
     },
     {
@@ -47,7 +47,7 @@
         440,
         -220
       ],
-      "id": "b3f2a746-2086-4794-8fdd-13ff8f9f7f36",
+      "id": "fbfbf4e0-be89-4ead-a8d0-a04c05768f12",
       "name": "Empreintes du scan"
     },
     {
@@ -64,7 +64,7 @@
         660,
         -220
       ],
-      "id": "5db61089-d761-4a8c-baab-ece2ab9a7c0d",
+      "id": "6b81937b-56ee-42f1-ad74-8dd794b3bac6",
       "name": "Clôturer les corrigés",
       "credentials": {
         "postgres": {
@@ -84,7 +84,7 @@
           },
           "conditions": [
             {
-              "id": "06076fdb-62b8-4a90-a97b-5a4af54dd695",
+              "id": "5fe0785a-2c4c-4ba9-be2f-6208d8212868",
               "leftValue": "={{ !$json._aucun }}",
               "rightValue": "",
               "operator": {
@@ -104,7 +104,7 @@
         440,
         0
       ],
-      "id": "5b07038e-2252-4c9a-9f1b-55bee7b4fd46",
+      "id": "1deabb34-aad6-44cf-9bdd-aba96c22dcbc",
       "name": "Findings réels ?"
     },
     {
@@ -121,7 +121,7 @@
         660,
         0
       ],
-      "id": "f3ec25ab-fe83-471d-aef6-0c30d1f14e76",
+      "id": "35c7af22-88f0-412d-ae8d-db8fa5fe806b",
       "name": "Enregistrer",
       "credentials": {
         "postgres": {
@@ -140,7 +140,7 @@
         880,
         0
       ],
-      "id": "b1306e5a-4180-4070-8e93-23f43a24aba2",
+      "id": "8ea1142b-e77f-4c69-a2e3-4c316354deed",
       "name": "Prioriser"
     },
     {
@@ -156,7 +156,7 @@
         1100,
         0
       ],
-      "id": "e863b852-81eb-4a20-a5fb-c696fc444ce9",
+      "id": "e5b6d7ef-a961-451c-8d40-b3034404f0df",
       "name": "KEV CISA",
       "onError": "continueRegularOutput"
     },
@@ -186,7 +186,7 @@
         1320,
         0
       ],
-      "id": "c8683fd8-da98-4c43-9715-2befe7b7e372",
+      "id": "19a902cc-6bba-4af6-8180-00add20ff2b0",
       "name": "EPSS",
       "onError": "continueRegularOutput"
     },
@@ -200,7 +200,7 @@
         1540,
         0
       ],
-      "id": "b437a2d9-de10-4097-9cf8-2f6bea9a8a13",
+      "id": "136fa950-8f88-44af-843d-728361ce59a7",
       "name": "Enrichir & règle"
     },
     {
@@ -214,7 +214,7 @@
           },
           "conditions": [
             {
-              "id": "b47bbdfa-da20-4572-a03d-8bbb4ed42273",
+              "id": "34d4b795-6eef-4cbc-a4c3-8ea6a872cd49",
               "leftValue": "={{ $json.pour_llm }}",
               "rightValue": "",
               "operator": {
@@ -234,7 +234,7 @@
         1760,
         0
       ],
-      "id": "4c673482-be44-48f9-ad60-ff6b52c82cd8",
+      "id": "d22977c0-8ded-416e-b46d-9e6c8be7939c",
       "name": "Pour le LLM ?"
     },
     {
@@ -248,7 +248,7 @@
           },
           "conditions": [
             {
-              "id": "7ca99b95-4162-4742-8bad-1bf146e9d96f",
+              "id": "cb20179f-6fbe-4385-9cb5-43c6c10e2b43",
               "leftValue": "={{ $json.cve || '' }}",
               "rightValue": "",
               "operator": {
@@ -268,7 +268,7 @@
         1980,
         -120
       ],
-      "id": "0b0bc7e8-dfa4-407f-a1c4-b800c2dd60e1",
+      "id": "6f630dde-2e98-40df-ac00-26d4defd185f",
       "name": "CVE ?"
     },
     {
@@ -290,7 +290,7 @@
         2200,
         -240
       ],
-      "id": "ab536284-6fdc-4392-b71a-869bbccc6646",
+      "id": "917cd342-3346-4095-9c1f-75f4c513f13d",
       "name": "NVD",
       "onError": "continueRegularOutput"
     },
@@ -305,7 +305,7 @@
         2420,
         -240
       ],
-      "id": "d224ab04-2abb-4850-b021-bfa13eac606b",
+      "id": "15d7ab44-7475-4dc0-9473-3d70fa931613",
       "name": "Lire NVD"
     },
     {
@@ -319,7 +319,7 @@
         2640,
         -120
       ],
-      "id": "caae2584-b387-488c-90d2-01b23e636e9d",
+      "id": "d0ab90fa-a490-4bef-a3e0-f5c1f507c449",
       "name": "Préparer la requête LLM"
     },
     {
@@ -330,7 +330,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.llm_request) }}",
         "options": {
-          "timeout": 180000,
+          "timeout": 900000,
           "batching": {
             "batch": {
               "batchSize": 1,
@@ -345,7 +345,7 @@
         2860,
         -120
       ],
-      "id": "7612df3a-52ca-42dd-a304-aa18c192f28c",
+      "id": "2ac432b5-3351-4a19-be35-f1973b53ee4b",
       "name": "Ollama",
       "onError": "continueRegularOutput"
     },
@@ -360,7 +360,7 @@
         3080,
         -120
       ],
-      "id": "b62f74ae-a45a-4190-9830-7cf04896b521",
+      "id": "b946c6ca-4f0e-4ad7-b707-33b16ade0612",
       "name": "Valider la sortie"
     },
     {
@@ -377,7 +377,7 @@
         3300,
         -120
       ],
-      "id": "40a9746c-1f50-45f4-aa71-b4609a80cacd",
+      "id": "9f1b36d9-a8e9-4ca6-bed5-e381d0aecd12",
       "name": "Mettre à jour (IA)",
       "credentials": {
         "postgres": {
@@ -402,9 +402,9 @@
         3520,
         -120
       ],
-      "id": "960cfc0d-2178-4557-af1f-9013f5c987fd",
+      "id": "00134702-1f53-4a0e-9390-b36d0cdccd99",
       "name": "Telegram",
-      "webhookId": "994f32ad-3c6f-4238-9556-21ece7c50829",
+      "webhookId": "dc89edaf-347c-4bd6-9930-f3f5af055c8a",
       "onError": "continueRegularOutput",
       "credentials": {
         "telegramApi": {
@@ -424,7 +424,7 @@
         1980,
         160
       ],
-      "id": "fe40495f-b8fe-4488-afff-c5eb1591f0f8",
+      "id": "47b32d7a-5b9b-4fb9-a305-cc6c14718f8a",
       "name": "Verdict par règle"
     },
     {
@@ -441,7 +441,7 @@
         2200,
         160
       ],
-      "id": "6c0218a7-df48-4714-82c6-7e02c8cbddde",
+      "id": "b56d85da-9af6-4d35-a192-e8d74cb198a7",
       "name": "Mettre à jour (règle)",
       "credentials": {
         "postgres": {
@@ -460,7 +460,7 @@
         2420,
         160
       ],
-      "id": "31fda22c-d93e-4a7f-959d-22ffab1889fb",
+      "id": "23bdf843-9bed-4f37-82fc-96ad370d4317",
       "name": "Résumé"
     },
     {
@@ -479,9 +479,9 @@
         2640,
         160
       ],
-      "id": "8798b683-ed94-4637-91a4-05703aa3b74c",
+      "id": "e57d0d99-1104-4a19-a9ac-a1446aa2116f",
       "name": "Telegram résumé",
-      "webhookId": "7dd01964-f6b5-4dbd-9efd-82e24c1ef33f",
+      "webhookId": "14fd827f-63dd-49c4-807e-dfd5078c5b7f",
       "onError": "continueRegularOutput",
       "credentials": {
         "telegramApi": {

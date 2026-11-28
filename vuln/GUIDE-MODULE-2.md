@@ -73,7 +73,7 @@ Côté mémoire, la VM a 16 Go et ZAP en consomme 1 à 2 pendant un scan. Ne lan
    - Les 4 nœuds Postgres : `Postgres account`.
    - `Telegram` et `Telegram résumé` : ton bot, et remplace `REMPLACE_PAR_TON_CHAT_ID`.
 3. Ouvre ces 4 nœuds et vérifie leurs réglages (l'import les garde, mais c'est là que les erreurs se cachent) :
-   - `Ollama` : **Batching** à 1 item par lot. Sans ce réglage, n8n enverrait les 8 requêtes en même temps et 7 échoueraient : c'est le constat du 22/11.
+   - `Ollama` : **Batching** à 1 item par lot, et **Timeout** à 900000 ms (15 min). Si les requêtes partent quand même en parallèle, Ollama les traite l'une après l'autre (environ 94 s chacune) : avec 180 s, seules la première ou les deux premières aboutissent. C'est le constat du 28/11 (1 ou 2 réponses sur 8).
    - `NVD` : 1 requête toutes les 6,5 s, la limite de la NVD sans clé d'API.
    - Les nœuds Postgres : **Options > Query Batching = Independently**.
    - `KEV CISA`, `EPSS`, `NVD`, `Ollama` : **On Error = Continue**. Une panne d'enrichissement ne bloque pas le tri.
